@@ -189,7 +189,15 @@
 </div>
 
 <div class="tab-bar">
-  <div class="tab active" onclick="switchTab('voice-call', event)">
+  <div class="tab active" onclick="switchTab('case', event)">
+    <span class="tab-icon">🗂️</span> Case
+  </div>
+
+  <div class="tab" onclick="switchTab('messaging-session', event)">
+    <span class="tab-icon">💬</span> Messaging Session
+  </div>
+
+  <div class="tab" onclick="switchTab('voice-call', event)">
     <span class="tab-icon">📞</span> Voice Call
   </div>
 
@@ -197,13 +205,6 @@
     <span class="tab-icon">📧</span> Email
   </div>
 
-  <div class="tab" onclick="switchTab('messaging-session', event)">
-    <span class="tab-icon">💬</span> Messaging Session
-  </div>
-
-  <div class="tab" onclick="switchTab('case', event)">
-    <span class="tab-icon">🗂️</span> Case
-  </div>
 </div>
 
 <!-- Case -->
