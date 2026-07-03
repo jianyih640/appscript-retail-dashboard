@@ -208,7 +208,7 @@
 </div>
 
 <!-- Case -->
-<div class="tab-panel" id="panel-case">
+<div class="tab-panel active" id="panel-case">
   <div class="placeholder">Case — coming soon</div>
 </div>
 
@@ -218,7 +218,7 @@
 </div>
 
 <!-- Voice Call -->
-<div class="tab-panel active" id="panel-voice-call">
+<div class="tab-panel" id="panel-voice-call">
   <div class="placeholder">Voice Call — coming soon</div>
 </div>
 
@@ -241,6 +241,10 @@
     const panel = document.getElementById('panel-' + name);
     if (panel) {
       panel.classList.add('active');
+    }
+
+    if (name === 'email' && typeof emailLoad === 'function') {
+      emailLoad();
     }
   }
 </script>

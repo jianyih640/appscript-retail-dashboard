@@ -1,0 +1,30 @@
+<div class="container">
+  <div class="cards">
+    <div class="card">
+      <div class="card-label">Emails Yesterday</div>
+      <div class="card-value blue" id="email-yesterday-value">
+        <div class="shimmer"></div>
+      </div>
+      <div class="card-sub" id="email-yesterday-sub">&nbsp;</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function emailLoad() {
+    const valueEl = document.getElementById('email-yesterday-value');
+    const subEl = document.getElementById('email-yesterday-sub');
+    valueEl.innerHTML = '<div class="shimmer"></div>';
+
+    google.script.run
+      .withSuccessHandler(function (result) {
+        valueEl.textContent = result.count.toLocaleString();
+        subEl.textContent = result.date;
+      })
+      .withFailureHandler(function (err) {
+        valueEl.textContent = '—';
+        subEl.textContent = err.message;
+      })
+      .getEmailCountYesterday();
+  }
+</script>
