@@ -106,32 +106,103 @@
       cursor: not-allowed;
     }
 
-    .filter-bar {
+    .filters {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 40px;
+      flex-direction: column;
+      gap: 10px;
       margin-bottom: 24px;
     }
 
-    .filter-group {
+    .filter-row {
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .filter-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #aaa;
+      width: 140px;
+      flex-shrink: 0;
     }
 
     .filter-select {
-      padding: 10px 16px;
+      padding: 6px 32px 6px 12px;
       border: 1px solid #ddd;
       border-radius: 8px;
-      font-size: 14px;
-      color: #1a1a2e;
-      background: white;
-      min-width: 160px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #1a1a1a;
+      background: #fff;
+      appearance: none;
       cursor: pointer;
+      outline: none;
+      min-height: 32px;
+      min-width: 170px;
+    }
+
+    select.filter-select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      background-size: 8px 8px;
     }
 
     .filter-select:hover { border-color: #bbb; }
+    .filter-select:focus { border-color: #1a1a1a; }
+
+    .checkbox-dropdown { position: relative; }
+
+    .checkbox-toggle {
+      min-width: 170px;
+      min-height: 32px;
+      text-align: left;
+      position: relative;
+      padding: 6px 32px 6px 12px;
+    }
+
+    .checkbox-toggle::after {
+      content: "▾";
+      position: absolute;
+      right: 10px;
+      color: #888;
+    }
+
+    .checkbox-menu {
+      position: absolute;
+      top: 36px;
+      left: 0;
+      z-index: 50;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+      padding: 10px;
+      min-width: 190px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .checkbox-menu label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #1a1a1a;
+      padding: 5px 4px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .checkbox-menu label:hover {
+      background: #f7f7f7;
+      border-radius: 4px;
+    }
 
     .cards {
       display: grid;
