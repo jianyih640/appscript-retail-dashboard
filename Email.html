@@ -2,29 +2,62 @@
   <div class="cards">
     <div class="card">
       <div class="card-label">Emails Yesterday</div>
-      <div class="card-value blue" id="email-yesterday-value">
+      <div class="card-value blue" id="email-total-value">
         <div class="shimmer"></div>
       </div>
       <div class="card-sub" id="email-yesterday-sub">&nbsp;</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Inbound</div>
+      <div class="card-value green" id="email-inbound-value">
+        <div class="shimmer"></div>
+      </div>
+      <div class="card-sub">&nbsp;</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Outbound</div>
+      <div class="card-value orange" id="email-outbound-value">
+        <div class="shimmer"></div>
+      </div>
+      <div class="card-sub">&nbsp;</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Draft</div>
+      <div class="card-value red" id="email-draft-value">
+        <div class="shimmer"></div>
+      </div>
+      <div class="card-sub">&nbsp;</div>
     </div>
   </div>
 </div>
 
 <script>
   function emailLoad() {
-    const valueEl = document.getElementById('email-yesterday-value');
+    const valueEls = {
+      total: document.getElementById('email-total-value'),
+      inbound: document.getElementById('email-inbound-value'),
+      outbound: document.getElementById('email-outbound-value'),
+      draft: document.getElementById('email-draft-value'),
+    };
     const subEl = document.getElementById('email-yesterday-sub');
-    valueEl.innerHTML = '<div class="shimmer"></div>';
+
+    Object.values(valueEls).forEach(el => { el.innerHTML = '<div class="shimmer"></div>'; });
 
     google.script.run
-      .withSuccessHandler(function (result) {
-        valueEl.textContent = result.count.toLocaleString();
-        subEl.textContent = result.date;
+      .withSuccessHandler(function (stats) {
+        valueEls.total.textContent = stats.total.toLocaleString();
+        valueEls.inbound.textContent = stats.inbound.toLocaleString();
+        valueEls.outbound.textContent = stats.outbound.toLocaleString();
+        valueEls.draft.textContent = stats.draft.toLocaleString();
+        subEl.textContent = stats.date;
       })
       .withFailureHandler(function (err) {
-        valueEl.textContent = '—';
+        Object.values(valueEls).forEach(el => { el.textContent = '—'; });
         subEl.textContent = err.message;
       })
-      .getEmailCountYesterday();
+      .getEmailStatsYesterday();
   }
 </script>
