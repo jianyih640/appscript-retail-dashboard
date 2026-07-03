@@ -1,5 +1,17 @@
 const SHEET_NAME = 'raw_email';
 
+function doGet() {
+  return HtmlService.createTemplateFromFile('Index')
+    .evaluate()
+    .setTitle('PRISM+ CSO Performance Dashboard')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+}
+
+/** Lets Index.html pull in other .html files via <?!= include('Name') ?>. */
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
 /**
  * Pulls all rows from the target sheet and returns them as an array of
  * objects keyed by the header row (row 1).
