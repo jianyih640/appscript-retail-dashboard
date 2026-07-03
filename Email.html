@@ -1,4 +1,20 @@
 <div class="container">
+  <div class="filter-bar">
+    <div class="filter-group">
+      <div class="card-label">Department</div>
+      <select class="filter-select" id="email-filter-department" onchange="loadEmailStats()">
+        <option value="">All</option>
+      </select>
+    </div>
+
+    <div class="filter-group">
+      <div class="card-label">Email Sender Role</div>
+      <select class="filter-select" id="email-filter-role" onchange="loadEmailStats()">
+        <option value="">All</option>
+      </select>
+    </div>
+  </div>
+
   <div class="cards">
     <div class="card">
       <div class="card-label">Emails Yesterday</div>
@@ -35,7 +51,28 @@
 </div>
 
 <script>
-  function emailLoad() {
+  function populateSelect(select, values) {
+    values.forEach(function (value) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = value;
+      select.appendChild(option);
+    });
+  }
+
+  function loadEmailFilterOptions() {
+    google.script.run
+      .withSuccessHandler(function (opts) {
+        populateSelect(document.getElementById('email-filter-department'), opts.departments);
+        populateSelect(document.getElementById('email-filter-role'), opts.roles);
+      })
+      .getEmailFilterOptions();
+  }
+
+  function loadEmailStats() {
+    const department = document.getElementById('email-filter-department').value;
+    const role = document.getElementById('email-filter-role').value;
+
     const valueEls = {
       total: document.getElementById('email-total-value'),
       inbound: document.getElementById('email-inbound-value'),
@@ -58,6 +95,14 @@
         Object.values(valueEls).forEach(el => { el.textContent = '—'; });
         subEl.textContent = err.message;
       })
-      .getEmailStatsYesterday();
+      .getEmailStatsYesterday(department, role);
+  }
+
+  function emailLoad() {
+    if (!window.__emailFiltersLoaded) {
+      window.__emailFiltersLoaded = true;
+      loadEmailFilterOptions();
+    }
+    loadEmailStats();
   }
 </script>

@@ -21,12 +21,14 @@ function getData(sheetName) {
   const values = sheet.getDataRange().getValues();
 
   const [headers, ...rows] = values;
-  return rows.map(row =>
-    headers.reduce((record, header, i) => {
-      record[header] = row[i];
-      return record;
-    }, {})
-  );
+  return rows
+    .filter(row => !row.every((cell, i) => cell === headers[i])) // drop stray duplicate header rows
+    .map(row =>
+      headers.reduce((record, header, i) => {
+        record[header] = row[i];
+        return record;
+      }, {})
+    );
 }
 
 /**
