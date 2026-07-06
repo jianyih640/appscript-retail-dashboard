@@ -48,6 +48,14 @@
       <div class="card-sub">&nbsp;</div>
     </div>
   </div>
+
+  <div class="tbl-card">
+    <div class="tbl-title">Email Volume — Last 8 Days</div>
+    <div class="tbl-sub">Daily count by email type and category, based on email date</div>
+    <div class="dtable-wrap">
+      <table class="dtable" id="email-daily-table"></table>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -142,10 +150,52 @@
     document.getElementById('email-yesterday-sub').textContent = emailStatsDate;
   }
 
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function loadEmailDailyTable() {
+    google.script.run
+      .withSuccessHandler(renderEmailDailyTable)
+      .withFailureHandler(function (err) {
+        document.getElementById('email-daily-table').innerHTML =
+          '<tr><td>' + escapeHtml(err.message) + '</td></tr>';
+      })
+      .getEmailDailyBreakdown(8);
+  }
+
+  function renderEmailDailyTable(data) {
+    let html = '<thead><tr><th>Email Dashboard</th>';
+    data.dates.forEach(d => { html += `<th>${escapeHtml(d.label)}</th>`; });
+    html += '</tr></thead><tbody>';
+
+    html += '<tr class="dtable-total"><td># of Emails</td>';
+    data.totals.forEach(v => { html += `<td>${v.toLocaleString()}</td>`; });
+    html += '</tr>';
+
+    data.types.forEach(typeRow => {
+      html += `<tr class="dtable-type"><td>${escapeHtml(typeRow.type)}</td>`;
+      typeRow.totals.forEach(v => { html += `<td>${v.toLocaleString()}</td>`; });
+      html += '</tr>';
+
+      typeRow.categories.forEach(catRow => {
+        html += `<tr class="dtable-category"><td>${escapeHtml(catRow.category)}</td>`;
+        catRow.totals.forEach(v => { html += `<td>${v.toLocaleString()}</td>`; });
+        html += '</tr>';
+      });
+    });
+
+    html += '</tbody>';
+    document.getElementById('email-daily-table').innerHTML = html;
+  }
+
   function emailLoad() {
     if (window.__emailFiltersLoaded) return;
     window.__emailFiltersLoaded = true;
     loadEmailFilterOptions();
     loadEmailStatsInput();
+    loadEmailDailyTable();
   }
 </script>

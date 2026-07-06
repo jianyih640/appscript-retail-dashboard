@@ -72,6 +72,87 @@ function getEmailStatsInputYesterday() {
   });
 }
 
+/**
+ * Daily email counts for the last `days` days (ending yesterday), broken
+ * down by email_type then email_category. Shape:
+ *   { dates: [{key, label}], totals: [...], types: [{type, totals, categories: [{category, totals}]}] }
+ * Types/categories are discovered from the data (not hardcoded) so new
+ * values in the sheet show up automatically.
+ */
+function getEmailDailyBreakdown(days) {
+  const dayCount = days || 8;
+
+  return withCache(`emailDailyBreakdown:${dayCount}`, EMAIL_STATS_CACHE_TTL, () => {
+    const timezone = Session.getScriptTimeZone();
+
+    const dates = []; // most recent first
+    const cursor = new Date();
+    cursor.setDate(cursor.getDate() - 1); // start from yesterday
+    for (let i = 0; i < dayCount; i++) {
+      const d = new Date(cursor);
+      d.setDate(d.getDate() - i);
+      dates.push({
+        key: Utilities.formatDate(d, timezone, 'yyyy-MM-dd'),
+        label: Utilities.formatDate(d, timezone, 'EEE, dd MMM'),
+      });
+    }
+    const dateKeys = dates.map(d => d.key);
+    const dateKeySet = new Set(dateKeys);
+
+    const totalsByDate = {};
+    dateKeys.forEach(k => { totalsByDate[k] = 0; });
+
+    const typeBuckets = {}; // type -> { totalsByDate, categories: { category -> totalsByDate } }
+
+    getEmailData().forEach(row => {
+      const rowDateKey = Utilities.formatDate(new Date(row.email_date), timezone, 'yyyy-MM-dd');
+      if (!dateKeySet.has(rowDateKey)) return;
+
+      const type = row.email_type || 'Unknown';
+      const category = row.email_category || 'Unspecified';
+      const count = Number(row.email_count || 0);
+
+      totalsByDate[rowDateKey] += count;
+
+      if (!typeBuckets[type]) typeBuckets[type] = { totalsByDate: {}, categories: {} };
+      typeBuckets[type].totalsByDate[rowDateKey] = (typeBuckets[type].totalsByDate[rowDateKey] || 0) + count;
+
+      if (!typeBuckets[type].categories[category]) typeBuckets[type].categories[category] = {};
+      typeBuckets[type].categories[category][rowDateKey] =
+        (typeBuckets[type].categories[category][rowDateKey] || 0) + count;
+    });
+
+    const preferredTypeOrder = ['Inbound', 'Outbound', 'Draft'];
+    const types = [
+      ...preferredTypeOrder.filter(t => typeBuckets[t]),
+      ...Object.keys(typeBuckets).filter(t => !preferredTypeOrder.includes(t)).sort(),
+    ];
+
+    const sumAcrossDates = obj => dateKeys.reduce((s, k) => s + (obj[k] || 0), 0);
+
+    const typeRows = types.map(type => {
+      const bucket = typeBuckets[type];
+      const categoryNames = Object.keys(bucket.categories)
+        .sort((a, b) => sumAcrossDates(bucket.categories[b]) - sumAcrossDates(bucket.categories[a]));
+
+      return {
+        type,
+        totals: dateKeys.map(k => bucket.totalsByDate[k] || 0),
+        categories: categoryNames.map(category => ({
+          category,
+          totals: dateKeys.map(k => bucket.categories[category][k] || 0),
+        })),
+      };
+    });
+
+    return {
+      dates,
+      totals: dateKeys.map(k => totalsByDate[k]),
+      types: typeRows,
+    };
+  });
+}
+
 function testGetData() {
   const data = getEmailData();
   Logger.log(data);
