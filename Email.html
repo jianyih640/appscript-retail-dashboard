@@ -2,14 +2,14 @@
   <div class="filters">
     <div class="filter-row">
       <span class="filter-label">Department</span>
-      <select class="filter-select" id="email-filter-department" onchange="loadEmailStats()">
+      <select class="filter-select" id="email-filter-department" onchange="renderEmailStats()">
         <option value="">All</option>
       </select>
     </div>
 
     <div class="filter-row">
       <span class="filter-label">Email Sender Role</span>
-      <select class="filter-select" id="email-filter-role" onchange="loadEmailStats()">
+      <select class="filter-select" id="email-filter-role" onchange="renderEmailStats()">
         <option value="">All</option>
       </select>
     </div>
@@ -51,6 +51,11 @@
 </div>
 
 <script>
+  // Yesterday's raw rows, fetched once per tab load. Toggling a filter just
+  // re-aggregates this in the browser — no server round trip.
+  let emailStatsRows = null;
+  let emailStatsDate = null;
+
   function populateSelect(select, values) {
     values.forEach(function (value) {
       const option = document.createElement('option');
@@ -69,40 +74,56 @@
       .getEmailFilterOptions();
   }
 
-  function loadEmailStats() {
-    const department = document.getElementById('email-filter-department').value;
-    const role = document.getElementById('email-filter-role').value;
-
+  function loadEmailStatsInput() {
     const valueEls = {
       total: document.getElementById('email-total-value'),
       inbound: document.getElementById('email-inbound-value'),
       outbound: document.getElementById('email-outbound-value'),
       draft: document.getElementById('email-draft-value'),
     };
-    const subEl = document.getElementById('email-yesterday-sub');
-
     Object.values(valueEls).forEach(el => { el.innerHTML = '<div class="shimmer"></div>'; });
 
     google.script.run
-      .withSuccessHandler(function (stats) {
-        valueEls.total.textContent = stats.total.toLocaleString();
-        valueEls.inbound.textContent = stats.inbound.toLocaleString();
-        valueEls.outbound.textContent = stats.outbound.toLocaleString();
-        valueEls.draft.textContent = stats.draft.toLocaleString();
-        subEl.textContent = stats.date;
+      .withSuccessHandler(function (input) {
+        emailStatsRows = input.rows;
+        emailStatsDate = input.date;
+        renderEmailStats();
       })
       .withFailureHandler(function (err) {
         Object.values(valueEls).forEach(el => { el.textContent = '—'; });
-        subEl.textContent = err.message;
+        document.getElementById('email-yesterday-sub').textContent = err.message;
       })
-      .getEmailStatsYesterday(department, role);
+      .getEmailStatsInputYesterday();
+  }
+
+  function renderEmailStats() {
+    if (!emailStatsRows) return; // still loading — loadEmailStatsInput() will call this once ready
+
+    const department = document.getElementById('email-filter-department').value;
+    const role = document.getElementById('email-filter-role').value;
+
+    const stats = { total: 0, inbound: 0, outbound: 0, draft: 0 };
+    emailStatsRows.forEach(row => {
+      if (department && row.department !== department) return;
+      if (role && row.role !== role) return;
+
+      stats.total += row.count;
+      if (row.type === 'inbound') stats.inbound += row.count;
+      else if (row.type === 'outbound') stats.outbound += row.count;
+      else if (row.type === 'draft') stats.draft += row.count;
+    });
+
+    document.getElementById('email-total-value').textContent = stats.total.toLocaleString();
+    document.getElementById('email-inbound-value').textContent = stats.inbound.toLocaleString();
+    document.getElementById('email-outbound-value').textContent = stats.outbound.toLocaleString();
+    document.getElementById('email-draft-value').textContent = stats.draft.toLocaleString();
+    document.getElementById('email-yesterday-sub').textContent = emailStatsDate;
   }
 
   function emailLoad() {
-    if (!window.__emailFiltersLoaded) {
-      window.__emailFiltersLoaded = true;
-      loadEmailFilterOptions();
-    }
-    loadEmailStats();
+    if (window.__emailFiltersLoaded) return;
+    window.__emailFiltersLoaded = true;
+    loadEmailFilterOptions();
+    loadEmailStatsInput();
   }
 </script>

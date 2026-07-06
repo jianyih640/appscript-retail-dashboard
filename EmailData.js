@@ -29,38 +29,28 @@ function getEmailFilterOptions() {
 }
 
 /**
- * Email volume for yesterday (script timezone), broken down by email_type.
- * Optionally scoped to a department and/or email_sender_role (pass '' or
- * omit for "All"). Returned as one object so the dashboard can fetch it in
- * a single google.script.run round trip instead of one per card.
+ * Row-level email data for yesterday (script timezone), trimmed to just the
+ * fields the dashboard's cards need. Fetched once per tab load and then
+ * filtered/aggregated client-side in Email.html, so toggling the Department
+ * or Email Sender Role dropdown doesn't need another server round trip.
  */
-function getEmailStatsYesterday(department, role) {
-  const cacheKey = `emailStatsYesterday:${department || ''}:${role || ''}`;
-
-  return withCache(cacheKey, EMAIL_STATS_CACHE_TTL, () => {
+function getEmailStatsInputYesterday() {
+  return withCache('emailStatsInputYesterday', EMAIL_STATS_CACHE_TTL, () => {
     const timezone = Session.getScriptTimeZone();
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     const yesterdayStr = Utilities.formatDate(yesterday, timezone, 'yyyy-MM-dd');
 
-    const stats = { date: yesterdayStr, total: 0, inbound: 0, outbound: 0, draft: 0 };
+    const rows = getEmailData()
+      .filter(row => Utilities.formatDate(new Date(row.email_date), timezone, 'yyyy-MM-dd') === yesterdayStr)
+      .map(row => ({
+        department: row.department,
+        role: row.email_sender_role,
+        type: String(row.email_type || '').toLowerCase(),
+        count: Number(row.email_count || 0),
+      }));
 
-    getEmailData().forEach(row => {
-      const rowDateStr = Utilities.formatDate(new Date(row.email_date), timezone, 'yyyy-MM-dd');
-      if (rowDateStr !== yesterdayStr) return;
-      if (department && row.department !== department) return;
-      if (role && row.email_sender_role !== role) return;
-
-      const count = Number(row.email_count || 0);
-      stats.total += count;
-
-      const type = String(row.email_type || '').toLowerCase();
-      if (type === 'inbound') stats.inbound += count;
-      else if (type === 'outbound') stats.outbound += count;
-      else if (type === 'draft') stats.draft += count;
-    });
-
-    return stats;
+    return { date: yesterdayStr, rows };
   });
 }
 
