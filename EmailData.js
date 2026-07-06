@@ -119,6 +119,39 @@ function buildWeeklyBuckets(weeks, timezone) {
   return buckets;
 }
 
+/** First day of the calendar month containing `date`. */
+function startOfMonth(date) {
+  const d = new Date(date);
+  d.setDate(1);
+  return d;
+}
+
+function isLastDayOfMonth(date) {
+  const next = new Date(date);
+  next.setDate(next.getDate() + 1);
+  return next.getMonth() !== date.getMonth();
+}
+
+/** Last `months` complete calendar months, most recent first. Skips a partial current month. */
+function buildMonthlyBuckets(months, timezone) {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  const recentMonthStart = startOfMonth(yesterday);
+  if (!isLastDayOfMonth(yesterday)) recentMonthStart.setMonth(recentMonthStart.getMonth() - 1);
+
+  const buckets = [];
+  for (let i = 0; i < months; i++) {
+    const start = new Date(recentMonthStart);
+    start.setMonth(start.getMonth() - i);
+    buckets.push({
+      key: Utilities.formatDate(start, timezone, 'yyyy-MM'),
+      label: Utilities.formatDate(start, timezone, 'MMM yyyy'),
+    });
+  }
+  return buckets;
+}
+
 /**
  * Sums getEmailData() rows into the given buckets, broken down by email_type
  * then email_category. Types/categories are discovered from the data (not
@@ -184,18 +217,23 @@ function aggregateEmailBreakdown(buckets, bucketKeyOf) {
 
 /**
  * Email volume breakdown for the Email tab's table. granularity is 'daily'
- * (last `periods` days) or 'weekly' (last `periods` complete Mon–Sun weeks).
+ * (last `periods` days), 'weekly' (last `periods` complete Mon–Sun weeks),
+ * or 'monthly' (last `periods` complete calendar months).
  */
 function getEmailBreakdown(granularity, periods) {
-  const isWeekly = granularity === 'weekly';
   const count = periods || 8;
 
-  return withCache(`emailBreakdown:${isWeekly ? 'weekly' : 'daily'}:${count}`, EMAIL_STATS_CACHE_TTL, () => {
+  return withCache(`emailBreakdown:${granularity}:${count}`, EMAIL_STATS_CACHE_TTL, () => {
     const timezone = Session.getScriptTimeZone();
 
-    if (isWeekly) {
+    if (granularity === 'weekly') {
       const buckets = buildWeeklyBuckets(count, timezone);
       return aggregateEmailBreakdown(buckets, date => Utilities.formatDate(mondayOf(date), timezone, 'yyyy-MM-dd'));
+    }
+
+    if (granularity === 'monthly') {
+      const buckets = buildMonthlyBuckets(count, timezone);
+      return aggregateEmailBreakdown(buckets, date => Utilities.formatDate(date, timezone, 'yyyy-MM'));
     }
 
     const buckets = buildDailyBuckets(count, timezone);

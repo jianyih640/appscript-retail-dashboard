@@ -56,6 +56,7 @@
     <div class="view-toggle">
       <button type="button" class="view-toggle-btn active" id="email-view-daily" onclick="setEmailView('daily')">Daily View</button>
       <button type="button" class="view-toggle-btn" id="email-view-weekly" onclick="setEmailView('weekly')">Weekly View</button>
+      <button type="button" class="view-toggle-btn" id="email-view-monthly" onclick="setEmailView('monthly')">Monthly View</button>
     </div>
 
     <div class="dtable-wrap">
@@ -164,14 +165,16 @@
 
   // Breakdown table data, cached client-side per view so switching back to
   // an already-loaded view is instant — no repeat server round trip.
+  const EMAIL_VIEWS = ['daily', 'weekly', 'monthly'];
   let emailView = 'daily';
   let emailBreakdownCache = {};
 
   function setEmailView(view) {
     if (view === emailView) return;
     emailView = view;
-    document.getElementById('email-view-daily').classList.toggle('active', view === 'daily');
-    document.getElementById('email-view-weekly').classList.toggle('active', view === 'weekly');
+    EMAIL_VIEWS.forEach(v => {
+      document.getElementById('email-view-' + v).classList.toggle('active', v === view);
+    });
     loadEmailBreakdownTable();
   }
 
