@@ -2,7 +2,7 @@
   <div class="filters">
     <div class="filter-row">
       <span class="filter-label">Department</span>
-      <select class="filter-select" id="email-filter-department" onchange="renderEmailStats()">
+      <select class="filter-select" id="email-filter-department" onchange="onEmailDepartmentChange()">
         <option value="">All</option>
       </select>
     </div>
@@ -55,6 +55,7 @@
   // re-aggregates this in the browser — no server round trip.
   let emailStatsRows = null;
   let emailStatsDate = null;
+  let emailFilterOptions = null;
 
   function populateSelect(select, values) {
     values.forEach(function (value) {
@@ -68,10 +69,31 @@
   function loadEmailFilterOptions() {
     google.script.run
       .withSuccessHandler(function (opts) {
+        emailFilterOptions = opts;
         populateSelect(document.getElementById('email-filter-department'), opts.departments);
-        populateSelect(document.getElementById('email-filter-role'), opts.roles);
+        populateEmailRoleOptions();
       })
       .getEmailFilterOptions();
+  }
+
+  /** Narrows the role dropdown to just the roles under the selected department. */
+  function populateEmailRoleOptions() {
+    const roleSelect = document.getElementById('email-filter-role');
+    const department = document.getElementById('email-filter-department').value;
+    const previousValue = roleSelect.value;
+
+    const roles = department
+      ? ((emailFilterOptions.rolesByDepartment || {})[department] || [])
+      : emailFilterOptions.roles;
+
+    roleSelect.innerHTML = '<option value="">All</option>';
+    populateSelect(roleSelect, roles);
+    roleSelect.value = roles.includes(previousValue) ? previousValue : '';
+  }
+
+  function onEmailDepartmentChange() {
+    populateEmailRoleOptions();
+    renderEmailStats();
   }
 
   function loadEmailStatsInput() {

@@ -18,13 +18,28 @@ function getEmailData() {
   return getData(EMAIL_SHEET_NAME);
 }
 
-/** Distinct department / email_sender_role values, for the filter dropdowns. */
+/**
+ * Distinct department / email_sender_role values, for the filter dropdowns.
+ * Also includes rolesByDepartment so the Email Sender Role dropdown can be
+ * narrowed to just the roles that actually belong to the selected department.
+ */
 function getEmailFilterOptions() {
-  return withCache('emailFilterOptions', EMAIL_FILTER_OPTIONS_CACHE_TTL, () => {
+  return withCache('emailFilterOptions:v2', EMAIL_FILTER_OPTIONS_CACHE_TTL, () => {
     const rows = getEmailData();
     const departments = [...new Set(rows.map(r => r.department).filter(Boolean))].sort();
     const roles = [...new Set(rows.map(r => r.email_sender_role).filter(Boolean))].sort();
-    return { departments, roles };
+
+    const rolesByDepartment = {};
+    rows.forEach(row => {
+      if (!row.department || !row.email_sender_role) return;
+      if (!rolesByDepartment[row.department]) rolesByDepartment[row.department] = new Set();
+      rolesByDepartment[row.department].add(row.email_sender_role);
+    });
+    Object.keys(rolesByDepartment).forEach(department => {
+      rolesByDepartment[department] = [...rolesByDepartment[department]].sort();
+    });
+
+    return { departments, roles, rolesByDepartment };
   });
 }
 
