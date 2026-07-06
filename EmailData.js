@@ -1,6 +1,9 @@
 const EMAIL_SHEET_NAME = 'raw_email';
-const EMAIL_FILTER_OPTIONS_CACHE_TTL = 1800; // 30 min — distinct values change rarely
-const EMAIL_STATS_CACHE_TTL = 300; // 5 min — balances freshness vs. avoiding a full re-scan
+// 6h is CacheService's hard max. Fine here since the underlying BigQuery
+// export only refreshes once a day — worst case is up to a 6h-stale read
+// right after that daily refresh.
+const EMAIL_FILTER_OPTIONS_CACHE_TTL = 21600;
+const EMAIL_STATS_CACHE_TTL = 21600;
 
 /** Reads cachedKey from the shared script cache, computing and storing it if missing. */
 function withCache(cacheKey, ttlSeconds, compute) {
