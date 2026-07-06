@@ -50,8 +50,14 @@
   </div>
 
   <div class="tbl-card">
-    <div class="tbl-title">Email Volume — Last 8 Days</div>
-    <div class="tbl-sub">Daily count by email type and category, based on email date</div>
+    <div class="tbl-title">Email Volume</div>
+    <div class="tbl-sub">Count by email type and category, based on email date</div>
+
+    <div class="view-toggle">
+      <button type="button" class="view-toggle-btn active" id="email-view-daily" onclick="setEmailView('daily')">Daily View</button>
+      <button type="button" class="view-toggle-btn" id="email-view-weekly" onclick="setEmailView('weekly')">Weekly View</button>
+    </div>
+
     <div class="dtable-wrap">
       <table class="dtable" id="email-daily-table"></table>
     </div>
@@ -156,17 +162,40 @@
     return div.innerHTML;
   }
 
-  function loadEmailDailyTable() {
+  // Breakdown table data, cached client-side per view so switching back to
+  // an already-loaded view is instant — no repeat server round trip.
+  let emailView = 'daily';
+  let emailBreakdownCache = {};
+
+  function setEmailView(view) {
+    if (view === emailView) return;
+    emailView = view;
+    document.getElementById('email-view-daily').classList.toggle('active', view === 'daily');
+    document.getElementById('email-view-weekly').classList.toggle('active', view === 'weekly');
+    loadEmailBreakdownTable();
+  }
+
+  function loadEmailBreakdownTable() {
+    if (emailBreakdownCache[emailView]) {
+      renderEmailBreakdownTable(emailBreakdownCache[emailView]);
+      return;
+    }
+
+    document.getElementById('email-daily-table').innerHTML = '<tr><td>Loading…</td></tr>';
+
     google.script.run
-      .withSuccessHandler(renderEmailDailyTable)
+      .withSuccessHandler(function (data) {
+        emailBreakdownCache[emailView] = data;
+        renderEmailBreakdownTable(data);
+      })
       .withFailureHandler(function (err) {
         document.getElementById('email-daily-table').innerHTML =
           '<tr><td>' + escapeHtml(err.message) + '</td></tr>';
       })
-      .getEmailDailyBreakdown(8);
+      .getEmailBreakdown(emailView, 8);
   }
 
-  function renderEmailDailyTable(data) {
+  function renderEmailBreakdownTable(data) {
     let html = '<thead><tr><th>Email Dashboard</th>';
     data.dates.forEach(d => { html += `<th>${escapeHtml(d.label)}</th>`; });
     html += '</tr></thead><tbody>';
@@ -196,6 +225,6 @@
     window.__emailFiltersLoaded = true;
     loadEmailFilterOptions();
     loadEmailStatsInput();
-    loadEmailDailyTable();
+    loadEmailBreakdownTable();
   }
 </script>

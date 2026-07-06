@@ -72,84 +72,134 @@ function getEmailStatsInputYesterday() {
   });
 }
 
+/** Monday of the Mon–Sun week containing `date`. */
+function mondayOf(date) {
+  const d = new Date(date);
+  const daysSinceMonday = (d.getDay() + 6) % 7; // Mon=0 ... Sun=6
+  d.setDate(d.getDate() - daysSinceMonday);
+  return d;
+}
+
+/** Last `days` days ending yesterday, most recent first. */
+function buildDailyBuckets(days, timezone) {
+  const buckets = [];
+  const cursor = new Date();
+  cursor.setDate(cursor.getDate() - 1); // start from yesterday
+  for (let i = 0; i < days; i++) {
+    const d = new Date(cursor);
+    d.setDate(d.getDate() - i);
+    buckets.push({
+      key: Utilities.formatDate(d, timezone, 'yyyy-MM-dd'),
+      label: Utilities.formatDate(d, timezone, 'EEE, dd MMM'),
+    });
+  }
+  return buckets;
+}
+
+/** Last `weeks` complete Mon–Sun weeks, most recent first. Skips a partial current week. */
+function buildWeeklyBuckets(weeks, timezone) {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  const recentMonday = mondayOf(yesterday);
+  if (yesterday.getDay() !== 0) recentMonday.setDate(recentMonday.getDate() - 7); // this week isn't over yet
+
+  const buckets = [];
+  for (let i = 0; i < weeks; i++) {
+    const start = new Date(recentMonday);
+    start.setDate(start.getDate() - 7 * i);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 6);
+
+    buckets.push({
+      key: Utilities.formatDate(start, timezone, 'yyyy-MM-dd'),
+      label: `${Utilities.formatDate(start, timezone, 'dd MMM')} - ${Utilities.formatDate(end, timezone, 'dd MMM')}`,
+    });
+  }
+  return buckets;
+}
+
 /**
- * Daily email counts for the last `days` days (ending yesterday), broken
- * down by email_type then email_category. Shape:
+ * Sums getEmailData() rows into the given buckets, broken down by email_type
+ * then email_category. Types/categories are discovered from the data (not
+ * hardcoded) so new values in the sheet show up automatically. Shape:
  *   { dates: [{key, label}], totals: [...], types: [{type, totals, categories: [{category, totals}]}] }
- * Types/categories are discovered from the data (not hardcoded) so new
- * values in the sheet show up automatically.
  */
-function getEmailDailyBreakdown(days) {
-  const dayCount = days || 8;
+function aggregateEmailBreakdown(buckets, bucketKeyOf) {
+  const bucketKeys = buckets.map(b => b.key);
+  const bucketKeySet = new Set(bucketKeys);
 
-  return withCache(`emailDailyBreakdown:${dayCount}`, EMAIL_STATS_CACHE_TTL, () => {
-    const timezone = Session.getScriptTimeZone();
+  const totalsByBucket = {};
+  bucketKeys.forEach(k => { totalsByBucket[k] = 0; });
 
-    const dates = []; // most recent first
-    const cursor = new Date();
-    cursor.setDate(cursor.getDate() - 1); // start from yesterday
-    for (let i = 0; i < dayCount; i++) {
-      const d = new Date(cursor);
-      d.setDate(d.getDate() - i);
-      dates.push({
-        key: Utilities.formatDate(d, timezone, 'yyyy-MM-dd'),
-        label: Utilities.formatDate(d, timezone, 'EEE, dd MMM'),
-      });
-    }
-    const dateKeys = dates.map(d => d.key);
-    const dateKeySet = new Set(dateKeys);
+  const typeBuckets = {}; // type -> { totalsByBucket, categories: { category -> totalsByBucket } }
 
-    const totalsByDate = {};
-    dateKeys.forEach(k => { totalsByDate[k] = 0; });
+  getEmailData().forEach(row => {
+    const bucketKey = bucketKeyOf(new Date(row.email_date));
+    if (!bucketKeySet.has(bucketKey)) return;
 
-    const typeBuckets = {}; // type -> { totalsByDate, categories: { category -> totalsByDate } }
+    const type = row.email_type || 'Unknown';
+    const category = row.email_category || 'Unspecified';
+    const count = Number(row.email_count || 0);
 
-    getEmailData().forEach(row => {
-      const rowDateKey = Utilities.formatDate(new Date(row.email_date), timezone, 'yyyy-MM-dd');
-      if (!dateKeySet.has(rowDateKey)) return;
+    totalsByBucket[bucketKey] += count;
 
-      const type = row.email_type || 'Unknown';
-      const category = row.email_category || 'Unspecified';
-      const count = Number(row.email_count || 0);
+    if (!typeBuckets[type]) typeBuckets[type] = { totalsByBucket: {}, categories: {} };
+    typeBuckets[type].totalsByBucket[bucketKey] = (typeBuckets[type].totalsByBucket[bucketKey] || 0) + count;
 
-      totalsByDate[rowDateKey] += count;
+    if (!typeBuckets[type].categories[category]) typeBuckets[type].categories[category] = {};
+    typeBuckets[type].categories[category][bucketKey] =
+      (typeBuckets[type].categories[category][bucketKey] || 0) + count;
+  });
 
-      if (!typeBuckets[type]) typeBuckets[type] = { totalsByDate: {}, categories: {} };
-      typeBuckets[type].totalsByDate[rowDateKey] = (typeBuckets[type].totalsByDate[rowDateKey] || 0) + count;
+  const preferredTypeOrder = ['Inbound', 'Outbound', 'Draft'];
+  const types = [
+    ...preferredTypeOrder.filter(t => typeBuckets[t]),
+    ...Object.keys(typeBuckets).filter(t => !preferredTypeOrder.includes(t)).sort(),
+  ];
 
-      if (!typeBuckets[type].categories[category]) typeBuckets[type].categories[category] = {};
-      typeBuckets[type].categories[category][rowDateKey] =
-        (typeBuckets[type].categories[category][rowDateKey] || 0) + count;
-    });
+  const sumAcrossBuckets = obj => bucketKeys.reduce((s, k) => s + (obj[k] || 0), 0);
 
-    const preferredTypeOrder = ['Inbound', 'Outbound', 'Draft'];
-    const types = [
-      ...preferredTypeOrder.filter(t => typeBuckets[t]),
-      ...Object.keys(typeBuckets).filter(t => !preferredTypeOrder.includes(t)).sort(),
-    ];
-
-    const sumAcrossDates = obj => dateKeys.reduce((s, k) => s + (obj[k] || 0), 0);
-
-    const typeRows = types.map(type => {
-      const bucket = typeBuckets[type];
-      const categoryNames = Object.keys(bucket.categories)
-        .sort((a, b) => sumAcrossDates(bucket.categories[b]) - sumAcrossDates(bucket.categories[a]));
-
-      return {
-        type,
-        totals: dateKeys.map(k => bucket.totalsByDate[k] || 0),
-        categories: categoryNames.map(category => ({
-          category,
-          totals: dateKeys.map(k => bucket.categories[category][k] || 0),
-        })),
-      };
-    });
+  const typeRows = types.map(type => {
+    const bucket = typeBuckets[type];
+    const categoryNames = Object.keys(bucket.categories)
+      .sort((a, b) => sumAcrossBuckets(bucket.categories[b]) - sumAcrossBuckets(bucket.categories[a]));
 
     return {
-      dates,
-      totals: dateKeys.map(k => totalsByDate[k]),
-      types: typeRows,
+      type,
+      totals: bucketKeys.map(k => bucket.totalsByBucket[k] || 0),
+      categories: categoryNames.map(category => ({
+        category,
+        totals: bucketKeys.map(k => bucket.categories[category][k] || 0),
+      })),
     };
+  });
+
+  return {
+    dates: buckets,
+    totals: bucketKeys.map(k => totalsByBucket[k]),
+    types: typeRows,
+  };
+}
+
+/**
+ * Email volume breakdown for the Email tab's table. granularity is 'daily'
+ * (last `periods` days) or 'weekly' (last `periods` complete Mon–Sun weeks).
+ */
+function getEmailBreakdown(granularity, periods) {
+  const isWeekly = granularity === 'weekly';
+  const count = periods || 8;
+
+  return withCache(`emailBreakdown:${isWeekly ? 'weekly' : 'daily'}:${count}`, EMAIL_STATS_CACHE_TTL, () => {
+    const timezone = Session.getScriptTimeZone();
+
+    if (isWeekly) {
+      const buckets = buildWeeklyBuckets(count, timezone);
+      return aggregateEmailBreakdown(buckets, date => Utilities.formatDate(mondayOf(date), timezone, 'yyyy-MM-dd'));
+    }
+
+    const buckets = buildDailyBuckets(count, timezone);
+    return aggregateEmailBreakdown(buckets, date => Utilities.formatDate(date, timezone, 'yyyy-MM-dd'));
   });
 }
 

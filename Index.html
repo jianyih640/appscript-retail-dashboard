@@ -266,6 +266,31 @@
       margin-top: 20px;
     }
 
+    .view-toggle {
+      display: flex;
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+
+    .view-toggle-btn {
+      padding: 8px 16px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #fff;
+      color: #444;
+      cursor: pointer;
+    }
+
+    .view-toggle-btn:hover:not(.active) { background: #f7f7f7; }
+
+    .view-toggle-btn.active {
+      background: #1a1a2e;
+      border-color: #1a1a2e;
+      color: #fff;
+    }
+
     .tbl-title {
       font-size: 15px;
       font-weight: 700;
