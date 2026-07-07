@@ -2,16 +2,22 @@
   <div class="filters">
     <div class="filter-row">
       <span class="filter-label">Department</span>
-      <select class="filter-select" id="email-filter-department" onchange="onEmailDepartmentChange()">
-        <option value="">All</option>
-      </select>
+      <div class="dropdown" id="email-filter-department" data-value="" data-onchange="onEmailDepartmentChange">
+        <button type="button" class="filter-select dropdown-toggle" onclick="toggleDropdownMenu('email-filter-department', event)">
+          <span class="dropdown-toggle-label">All</span>
+        </button>
+        <div class="dropdown-menu" hidden></div>
+      </div>
     </div>
 
     <div class="filter-row">
       <span class="filter-label">Email Sender Role</span>
-      <select class="filter-select" id="email-filter-role" onchange="renderEmailStats()">
-        <option value="">All</option>
-      </select>
+      <div class="dropdown" id="email-filter-role" data-value="" data-onchange="renderEmailStats">
+        <button type="button" class="filter-select dropdown-toggle" onclick="toggleDropdownMenu('email-filter-role', event)">
+          <span class="dropdown-toggle-label">All</span>
+        </button>
+        <div class="dropdown-menu" hidden></div>
+      </div>
     </div>
   </div>
 
@@ -72,20 +78,11 @@
   let emailStatsDate = null;
   let emailFilterOptions = null;
 
-  function populateSelect(select, values) {
-    values.forEach(function (value) {
-      const option = document.createElement('option');
-      option.value = value;
-      option.textContent = value;
-      select.appendChild(option);
-    });
-  }
-
   function loadEmailFilterOptions() {
     google.script.run
       .withSuccessHandler(function (opts) {
         emailFilterOptions = opts;
-        populateSelect(document.getElementById('email-filter-department'), opts.departments);
+        setDropdownOptions('email-filter-department', opts.departments);
         populateEmailRoleOptions();
       })
       .getEmailFilterOptions();
@@ -93,17 +90,12 @@
 
   /** Narrows the role dropdown to just the roles under the selected department. */
   function populateEmailRoleOptions() {
-    const roleSelect = document.getElementById('email-filter-role');
-    const department = document.getElementById('email-filter-department').value;
-    const previousValue = roleSelect.value;
-
+    const department = getDropdownValue('email-filter-department');
     const roles = department
       ? ((emailFilterOptions.rolesByDepartment || {})[department] || [])
       : emailFilterOptions.roles;
 
-    roleSelect.innerHTML = '<option value="">All</option>';
-    populateSelect(roleSelect, roles);
-    roleSelect.value = roles.includes(previousValue) ? previousValue : '';
+    setDropdownOptions('email-filter-role', roles);
   }
 
   function onEmailDepartmentChange() {
@@ -136,8 +128,8 @@
   function renderEmailStats() {
     if (!emailStatsRows) return; // still loading — loadEmailStatsInput() will call this once ready
 
-    const department = document.getElementById('email-filter-department').value;
-    const role = document.getElementById('email-filter-role').value;
+    const department = getDropdownValue('email-filter-department');
+    const role = getDropdownValue('email-filter-role');
 
     const stats = { total: 0, inbound: 0, outbound: 0, draft: 0 };
     emailStatsRows.forEach(row => {

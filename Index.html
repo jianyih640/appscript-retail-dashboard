@@ -203,6 +203,66 @@
       border-radius: 4px;
     }
 
+    /* Single-select dropdown — a custom-rendered alternative to <select>,
+       since a native select's open option list is drawn by the OS/browser
+       and can't be restyled to match the page theme. */
+    .dropdown { position: relative; }
+
+    .dropdown-toggle {
+      display: flex;
+      align-items: center;
+      min-width: 170px;
+      min-height: 32px;
+      text-align: left;
+      position: relative;
+      padding: 6px 32px 6px 12px;
+    }
+
+    .dropdown-toggle::after {
+      content: "▾";
+      position: absolute;
+      right: 12px;
+      color: #888;
+      font-size: 10px;
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      top: 36px;
+      left: 0;
+      z-index: 50;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+      padding: 6px;
+      min-width: 190px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    .dropdown-menu-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: #1a1a1a;
+      padding: 7px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .dropdown-menu-item:hover { background: #f5f5f5; }
+    .dropdown-menu-item.selected { font-weight: 600; }
+
+    .dropdown-menu-check {
+      width: 14px;
+      flex-shrink: 0;
+      color: #1a1a2e;
+      font-size: 12px;
+    }
+
     .cards {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -437,6 +497,77 @@
 
     if (name === 'email' && typeof emailLoad === 'function') {
       emailLoad();
+    }
+  }
+
+  function escapeHtmlText(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function toggleDropdownMenu(id, e) {
+    if (e) e.stopPropagation();
+    const menu = document.querySelector('#' + id + ' .dropdown-menu');
+    const wasHidden = menu.hidden;
+    document.querySelectorAll('.dropdown-menu').forEach(m => { m.hidden = true; });
+    menu.hidden = !wasHidden;
+  }
+
+  document.addEventListener('click', function () {
+    document.querySelectorAll('.dropdown-menu').forEach(m => { m.hidden = true; });
+  });
+
+  function buildDropdownMenuItem(id, value, label) {
+    const item = document.createElement('div');
+    item.className = 'dropdown-menu-item';
+    item.dataset.value = value;
+    item.dataset.label = label;
+    item.innerHTML = '<span class="dropdown-menu-check"></span>' + escapeHtmlText(label);
+    item.addEventListener('click', function () { selectDropdownOption(id, value); });
+    return item;
+  }
+
+  /** Rebuilds a dropdown's option list. `values` excludes "All" — it's added automatically. */
+  function setDropdownOptions(id, values) {
+    const root = document.getElementById(id);
+    const menu = root.querySelector('.dropdown-menu');
+    const currentValue = root.dataset.value || '';
+
+    menu.innerHTML = '';
+    menu.appendChild(buildDropdownMenuItem(id, '', 'All'));
+    values.forEach(v => menu.appendChild(buildDropdownMenuItem(id, v, v)));
+
+    setDropdownValue(id, values.includes(currentValue) ? currentValue : '');
+  }
+
+  function setDropdownValue(id, value) {
+    const root = document.getElementById(id);
+    root.dataset.value = value;
+    const labelEl = root.querySelector('.dropdown-toggle-label');
+
+    let matchedLabel = 'All';
+    root.querySelectorAll('.dropdown-menu-item').forEach(item => {
+      const isSelected = item.dataset.value === value;
+      item.classList.toggle('selected', isSelected);
+      item.querySelector('.dropdown-menu-check').textContent = isSelected ? '✓' : '';
+      if (isSelected) matchedLabel = item.dataset.label;
+    });
+    if (labelEl) labelEl.textContent = matchedLabel;
+  }
+
+  function getDropdownValue(id) {
+    return document.getElementById(id).dataset.value || '';
+  }
+
+  /** Selecting an option closes the menu and calls the dropdown's data-onchange function, if set. */
+  function selectDropdownOption(id, value) {
+    setDropdownValue(id, value);
+    document.querySelectorAll('.dropdown-menu').forEach(m => { m.hidden = true; });
+
+    const onChangeName = document.getElementById(id).dataset.onchange;
+    if (onChangeName && typeof window[onChangeName] === 'function') {
+      window[onChangeName]();
     }
   }
 </script>
