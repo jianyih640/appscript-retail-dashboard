@@ -249,63 +249,6 @@ function getEmailBreakdown(granularity, periods) {
   });
 }
 
-/** All cache keys used by the Email tab — cleared after a manual refresh so stale data isn't served for up to 6h. */
-function getEmailCacheKeys_() {
-  return [
-    'emailFilterOptions:v2',
-    'emailStatsInputYesterday',
-    'emailBreakdown:v3:daily:8',
-    'emailBreakdown:v3:weekly:8',
-    'emailBreakdown:v3:monthly:8',
-  ];
-}
-
-/**
- * The BigQuery-backed data source object behind EMAIL_SHEET_NAME — either
- * a whole DataSourceSheet, or a DataSourceTable anchored within a regular
- * sheet. Returns null if the sheet isn't Connected-Sheets-backed at all
- * (e.g. a colleague's copy of this template that hasn't set that up).
- */
-function getEmailDataSource_() {
-  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-
-  const dataSourceSheet = spreadsheet.getDataSourceSheets()
-    .find(s => s.asSheet().getName() === EMAIL_SHEET_NAME);
-  if (dataSourceSheet) return dataSourceSheet;
-
-  const sheet = spreadsheet.getSheetByName(EMAIL_SHEET_NAME);
-  return sheet.getDataSourceTables()[0] || null;
-}
-
-/** Read-only — when the BigQuery extract behind raw_email last successfully refreshed. */
-function getEmailDataLastRefreshed() {
-  const dataSource = getEmailDataSource_();
-  if (!dataSource) return { lastRefreshed: null };
-
-  const lastRefreshedDate = dataSource.getStatus().getLastRefreshedTime();
-  if (!lastRefreshedDate) return { lastRefreshed: null };
-
-  const timezone = Session.getScriptTimeZone();
-  return { lastRefreshed: Utilities.formatDate(lastRefreshedDate, timezone, "d MMM, h:mm a") };
-}
-
-/** Triggers a real BigQuery extract refresh and clears our caches so the dashboard reflects it immediately. */
-function refreshEmailDataSource() {
-  SpreadsheetApp.enableBigQueryExecution();
-
-  const dataSource = getEmailDataSource_();
-  if (!dataSource) throw new Error(`No BigQuery data source found on "${EMAIL_SHEET_NAME}"`);
-
-  dataSource.refreshData();
-  const status = dataSource.waitForCompletion(120);
-  if (status.getExecutionState() === SpreadsheetApp.DataExecutionState.ERROR) {
-    throw new Error(status.getErrorMessage());
-  }
-
-  CacheService.getScriptCache().removeAll(getEmailCacheKeys_());
-  return getEmailDataLastRefreshed();
-}
-
 function testGetData() {
   const data = getEmailData();
   Logger.log(data);
