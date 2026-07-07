@@ -180,11 +180,13 @@
     return div.innerHTML;
   }
 
-  // Breakdown table data, cached client-side per view so switching back to
-  // an already-loaded view is instant — no repeat server round trip.
+  // Breakdown table data, cached client-side per view. All three views are
+  // fetched concurrently on tab load (each google.script.run call is its own
+  // parallel server execution), so toggling Daily/Weekly/Monthly is instant.
   const EMAIL_VIEWS = ['daily', 'weekly', 'monthly'];
   let emailView = 'daily';
-  let emailBreakdownCache = {};
+  let emailBreakdownCache = {};    // view -> data
+  let emailBreakdownInFlight = {}; // view -> true while a fetch is running
 
   function setEmailView(view) {
     if (view === emailView) return;
@@ -192,27 +194,51 @@
     EMAIL_VIEWS.forEach(v => {
       document.getElementById('email-view-' + v).classList.toggle('active', v === view);
     });
-    loadEmailBreakdownTable();
+
+    if (emailBreakdownCache[view]) {
+      renderEmailBreakdownTable(emailBreakdownCache[view]);
+    } else {
+      // Still in flight from the tab-load prefetch (or it failed) — show the
+      // loading state; fetchEmailBreakdown's handler renders when it lands.
+      document.getElementById('email-daily-table').innerHTML = '<tr><td>Loading…</td></tr>';
+      fetchEmailBreakdown(view);
+    }
   }
 
-  function loadEmailBreakdownTable() {
-    if (emailBreakdownCache[emailView]) {
-      renderEmailBreakdownTable(emailBreakdownCache[emailView]);
-      return;
-    }
+  // Bumped by emailForceReload() so responses from before a Refresh are
+  // discarded instead of repopulating the cache with pre-refresh data.
+  let emailBreakdownGeneration = 0;
 
-    document.getElementById('email-daily-table').innerHTML = '<tr><td>Loading…</td></tr>';
+  /** Fetches one view's data. No-op if already cached or in flight; renders
+   * on arrival only if the user is currently looking at that view. */
+  function fetchEmailBreakdown(view) {
+    if (emailBreakdownCache[view] || emailBreakdownInFlight[view]) return;
+    emailBreakdownInFlight[view] = true;
+    const generation = emailBreakdownGeneration;
 
     google.script.run
       .withSuccessHandler(function (data) {
-        emailBreakdownCache[emailView] = data;
-        renderEmailBreakdownTable(data);
+        if (generation !== emailBreakdownGeneration) return; // stale pre-Refresh response
+        delete emailBreakdownInFlight[view];
+        emailBreakdownCache[view] = data;
+        if (view === emailView) renderEmailBreakdownTable(data);
       })
       .withFailureHandler(function (err) {
-        document.getElementById('email-daily-table').innerHTML =
-          '<tr><td>' + escapeHtml(err.message) + '</td></tr>';
+        if (generation !== emailBreakdownGeneration) return;
+        delete emailBreakdownInFlight[view];
+        if (view === emailView) {
+          document.getElementById('email-daily-table').innerHTML =
+            '<tr><td>' + escapeHtml(err.message) + '</td></tr>';
+        }
       })
-      .getEmailBreakdown(emailView, 8);
+      .getEmailBreakdown(view, 8);
+  }
+
+  /** Kicks off all three views at once — the active one renders when it
+   * arrives, the others just warm the client cache. */
+  function loadEmailBreakdownTable() {
+    document.getElementById('email-daily-table').innerHTML = '<tr><td>Loading…</td></tr>';
+    EMAIL_VIEWS.forEach(fetchEmailBreakdown);
   }
 
   function renderEmailBreakdownTable(data) {
@@ -282,6 +308,8 @@
     emailStatsDate = null;
     emailFilterOptions = null;
     emailBreakdownCache = {};
+    emailBreakdownInFlight = {};
+    emailBreakdownGeneration++; // invalidate any response still in flight
     window.__emailFiltersLoaded = false;
     emailLoad();
   }

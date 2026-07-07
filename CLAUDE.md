@@ -62,6 +62,8 @@ The script is bound (`SpreadsheetApp.getActiveSpreadsheet()`), not `openById` �
 
 Follow this for any new interactive tab rather than re-querying the server on every UI change.
 
+**Fire a tab's initial fetches concurrently, not bundled.** Separate `google.script.run` calls each run as their own *parallel* server execution, so N concurrent calls finish in roughly the time of the slowest one. The Email tab fires all five of its calls (filter options, yesterday stats, daily/weekly/monthly breakdowns) at once in `emailLoad()`, so every view is warm by the time the user toggles to it. Do NOT bundle them into one server function that computes everything in a single execution — that serializes the work (and the sheet reads) and was measurably slower when tried. Also rejected: computing tab data inside `doGet()` and injecting it into the page — it blocks first paint of the whole dashboard on one tab's computation.
+
 ### Email tab specifics
 
 `EMAIL_SHEET_NAME = 'raw_email'` in `EmailData.js`. Columns consumed: `email_date`, `email_type`, `email_category`, `email_count`, `department`, `email_sender_role`. The Department and Email Sender Role filters are dependent (`getEmailFilterOptions()` returns `rolesByDepartment` so the role dropdown narrows to the selected department).
