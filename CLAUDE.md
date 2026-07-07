@@ -35,7 +35,7 @@ Each dashboard tab follows a two-file split:
 
 (Named `EmailData.js` rather than `Email.js` because Apps Script requires unique base names across *all* files regardless of extension — `Email.html` already claims "Email".)
 
-Tabs lazy-load: `switchTab()` calls `<tab>Load()` (e.g. `emailLoad()`) if that function exists, only when the tab is first clicked. Each tab's load function guards against re-fetching on repeat clicks with a `window.__<tab>FiltersLoaded`-style flag. (The load function still runs on first click even for an injected tab — it just renders from the injected global instead of fetching. See "Load strategy: one call, or zero" below.)
+Tabs lazy-load: `switchTab()` calls `<tab>Load()` (e.g. `emailLoad()`) if that function exists, only when the tab is first clicked. Each tab's load function guards against re-fetching on repeat clicks with a `window.__<tab>FiltersLoaded`-style flag.
 
 To add a new tab: add a button + `<?!= include(...) ?>` panel in `Index.html`'s tab bar/panel list, create `<Tab>.html` + `<Tab>Data.js`, and wire a `switchTab()` hook for the new tab's load function.
 
@@ -51,6 +51,7 @@ The script is bound (`SpreadsheetApp.getActiveSpreadsheet()`), not `openById` �
 - The cache is **shared across every user** of the deployed web app (script-level, not per-user/per-document) — one user's request can warm the cache for everyone else.
 - **6 hours (21600s) is the hard max TTL** Apps Script allows; it's already maxed out for the email data because the underlying BigQuery→Sheet export only refreshes once a day.
 - **Bump the cache key (e.g. add/increment a `:v2` suffix) whenever a cached function's return shape changes.** Otherwise a stale cached payload in the old shape gets served and silently breaks client code expecting new fields (this happened once with `getEmailFilterOptions()`'s `rolesByDepartment` addition).
+- **Cached values are gzip+base64 compressed** (`zip_`/`unzip_`). `CacheService` caps a value at ~100KB per key; the uncompressed email payload grew past that and `cache.put()` threw `Argument too large: value`, which broke the whole request. Compression (JSON shrinks ~5–10×) brings it back under the cap. Reads try to un-gzip and fall back to recompute on any failure (so old uncompressed entries self-heal), and a failed `put` is swallowed — the computed result is served **uncached** rather than throwing. If a payload is so big it won't fit even compressed, that's the signal to aggregate server-side instead of shipping row-level data to the client.
 
 ### Client-side performance pattern
 
@@ -61,17 +62,15 @@ The script is bound (`SpreadsheetApp.getActiveSpreadsheet()`), not `openById` �
 
 Follow this for any new interactive tab rather than re-querying the server on every UI change.
 
-### Load strategy: one call, or zero
+### Load strategy: one bundled call
 
-Building on the point above (each `google.script.run` is ~1–3s), there are three escalating levels for how a tab gets its initial data. Pick per tab:
+Building on the point above (each `google.script.run` is ~1–3s), a tab should fetch its initial data in **one** call, not one-per-widget. Give the tab a single server function that returns *everything* it needs in one object — filters, cards, every view — so the client makes exactly one round trip and renders the whole tab together.
 
-1. **Many calls (avoid).** A separate `google.script.run` per widget multiplies the fixed bridge latency. Don't.
-2. **One bundled call.** Give the tab a single server function that returns *everything* it needs in one object — filters, cards, every view — so the client makes exactly one round trip and renders the whole tab together. `getEmailTabData()` in `EmailData.js` is the reference: it composes the already-cached per-widget getters (`getEmailFilterOptions`, `getEmailStatsInputYesterday`, `getEmailBreakdown` × daily/weekly/monthly), so it stays cheap and `clearEmailCache()` still invalidates all of it. This is the default for a lazy-loaded tab.
-3. **Zero calls (server-side injection).** For the tab people land on most, skip the round trip entirely: `doGet()` computes the bundle server-side (`emailTabDataJson_()`) and injects it into the page as a JS global (`window.__EMAIL_TAB_DATA__`, printed via `<?!= emailTabData ?>` in `Index.html`). The tab's load function renders synchronously from that global if present, and falls back to the one-call fetch (level 2) if it's absent or `null`. `emailLoad()` shows this shape.
+`getEmailTabData()` in `EmailData.js` is the reference: it composes the already-cached per-widget getters (`getEmailFilterOptions`, `getEmailStatsInputYesterday`, `getEmailBreakdown` × daily/weekly/monthly), so `clearEmailCache()` still invalidates all of it. `emailLoad()` in `Email.html` calls it once and renders the whole tab.
 
-**Tradeoff of level 3, and the rule for future tabs:** injected data is computed on *every* page load — even for a tab nobody opens that visit — and adds to initial page-render time. So **inject only the default/highest-traffic tab; use the one-call fetch (level 2) for the rest.** The injection is also a page-load snapshot: it goes stale if the sheet changes while the page is open, until Refresh (which nulls the global and forces a live fetch) or a reload.
+**Read the sheet once per request.** The getters above all go through `getEmailData()`, which is **memoized per execution** (`__emailRowsMemo`) — otherwise a bundled call that hits a cold cache reads the whole sheet once per getter (5×), which was the main cold-load slowdown. Apps Script gives every request a fresh runtime, so the memo never leaks stale data between calls. Keep any new tab's getters going through one memoized sheet-read the same way.
 
-`emailTabDataJson_()` is wrapped in try/catch and returns the literal `'null'` on failure, so a data error degrades to the client's fetch-and-show-error path in that one tab instead of throwing out of `doGet()` and breaking the whole page. Keep that guard on any tab you inject. It also replaces every `<` in the JSON with its equivalent unicode escape (`.replace(/</g, ...)`) so a stray `</script>` in the data can't break out of the injecting `<script>` tag.
+**Rejected: server-side injection at `doGet`.** We tried computing the bundle in `doGet()` and injecting it into the page as a JS global (zero round trips). It backfired: `doGet` is synchronous and blocks *first paint of the entire dashboard* — every tab — on that one tab's computation, which on a cold cache is seconds. Not worth it. If you ever revisit zero-latency, pair it with a time-driven trigger that keeps the cache warm so `doGet` never does cold work — don't inject against a cold cache.
 
 ### Email tab specifics
 

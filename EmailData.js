@@ -9,11 +9,34 @@ const EMAIL_STATS_CACHE_TTL = 21600;
 function withCache(cacheKey, ttlSeconds, compute) {
   const cache = CacheService.getScriptCache();
   const cached = cache.get(cacheKey);
-  if (cached !== null) return JSON.parse(cached);
+  if (cached !== null) {
+    try {
+      return JSON.parse(unzip_(cached));
+    } catch (err) {
+      // Old/corrupt entry (e.g. pre-compression format) — fall through and recompute.
+    }
+  }
 
   const result = compute();
-  cache.put(cacheKey, JSON.stringify(result), ttlSeconds);
+  try {
+    cache.put(cacheKey, zip_(result), ttlSeconds);
+  } catch (err) {
+    // Value still over CacheService's ~100KB/key cap even compressed, or the
+    // cache is unavailable — serve the computed result uncached rather than
+    // throwing (this is what caused "Argument too large: value").
+  }
   return result;
+}
+
+/** gzip + base64 so large payloads fit under CacheService's per-key size cap. */
+function zip_(obj) {
+  const gz = Utilities.gzip(Utilities.newBlob(JSON.stringify(obj)));
+  return Utilities.base64Encode(gz.getBytes());
+}
+
+function unzip_(str) {
+  const blob = Utilities.newBlob(Utilities.base64Decode(str), 'application/x-gzip');
+  return Utilities.ungzip(blob).getDataAsString();
 }
 
 /**
@@ -31,9 +54,14 @@ function clearEmailCache() {
   return true;
 }
 
-/** Data for the Email tab. Only sheet wired up so far. */
+/** Data for the Email tab. Memoized for the life of a single execution so the
+ * five getEmail* computations below share ONE sheet read instead of each
+ * re-reading the whole sheet (the main cold-cache slowdown). Apps Script gives
+ * every request a fresh runtime, so this never serves stale data across calls. */
+let __emailRowsMemo = null;
 function getEmailData() {
-  return getData(EMAIL_SHEET_NAME);
+  if (!__emailRowsMemo) __emailRowsMemo = getData(EMAIL_SHEET_NAME);
+  return __emailRowsMemo;
 }
 
 /**
