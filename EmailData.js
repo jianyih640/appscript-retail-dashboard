@@ -191,12 +191,24 @@ function aggregateEmailBreakdown(buckets, bucketKeyOf) {
     ...Object.keys(typeBuckets).filter(t => !preferredTypeOrder.includes(t)).sort(),
   ];
 
+  // Matches the category order from the source Sheet's report. Any category
+  // not listed here (new/unexpected value) still shows up, sorted by volume,
+  // after the known ones — so nothing silently disappears.
+  const preferredCategoryOrder = {
+    Inbound: ['New', 'Reply From Customer', 'Follow Up Email', 'Automated Reply', 'No-Reply Email', 'Undeliverable Email Notification'],
+    Outbound: ['New', 'Reply To Customer', 'Follow Up Email', 'Email Verification'],
+  };
+
   const sumAcrossBuckets = obj => bucketKeys.reduce((s, k) => s + (obj[k] || 0), 0);
 
   const typeRows = types.map(type => {
     const bucket = typeBuckets[type];
-    const categoryNames = Object.keys(bucket.categories)
+    const allCategoryNames = Object.keys(bucket.categories);
+    const knownCategoryNames = (preferredCategoryOrder[type] || []).filter(c => allCategoryNames.includes(c));
+    const otherCategoryNames = allCategoryNames
+      .filter(c => !knownCategoryNames.includes(c))
       .sort((a, b) => sumAcrossBuckets(bucket.categories[b]) - sumAcrossBuckets(bucket.categories[a]));
+    const categoryNames = [...knownCategoryNames, ...otherCategoryNames];
 
     return {
       type,
@@ -223,7 +235,7 @@ function aggregateEmailBreakdown(buckets, bucketKeyOf) {
 function getEmailBreakdown(granularity, periods) {
   const count = periods || 8;
 
-  return withCache(`emailBreakdown:${granularity}:${count}`, EMAIL_STATS_CACHE_TTL, () => {
+  return withCache(`emailBreakdown:v2:${granularity}:${count}`, EMAIL_STATS_CACHE_TTL, () => {
     const timezone = Session.getScriptTimeZone();
 
     if (granularity === 'weekly') {
