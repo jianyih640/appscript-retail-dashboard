@@ -37,6 +37,25 @@ function getEmailData() {
 }
 
 /**
+ * Everything the Email tab needs in one payload, so the client makes a single
+ * google.script.run call instead of ~5. Each call pays ~1-3s of Apps Script
+ * bridge latency regardless of how little it computes, so collapsing them is
+ * the big win. Composes the already-cached getters below, so it stays cheap
+ * and honors the same cache — clearEmailCache() invalidates all of it.
+ */
+function getEmailTabData() {
+  return {
+    filterOptions: getEmailFilterOptions(),
+    statsInput: getEmailStatsInputYesterday(),
+    breakdowns: {
+      daily: getEmailBreakdown('daily', 8),
+      weekly: getEmailBreakdown('weekly', 8),
+      monthly: getEmailBreakdown('monthly', 8),
+    },
+  };
+}
+
+/**
  * Distinct department / email_sender_role values, for the filter dropdowns.
  * Also includes rolesByDepartment so the Email Sender Role dropdown can be
  * narrowed to just the roles that actually belong to the selected department.

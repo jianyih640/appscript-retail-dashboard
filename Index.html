@@ -514,6 +514,13 @@
 
 <body>
 
+<script>
+  // Injected by doGet() so the Email tab renders instantly, with no server
+  // round trip. null if the server-side computation failed — the Email tab
+  // then falls back to fetching it via google.script.run.
+  window.__EMAIL_TAB_DATA__ = <?!= emailTabData ?>;
+</script>
+
 <div class="nav-wrap">
   <nav class="pill-nav">
     <span class="pill-nav-brand">PRISM+</span>

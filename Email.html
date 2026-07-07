@@ -93,16 +93,6 @@
   let emailStatsDate = null;
   let emailFilterOptions = null;
 
-  function loadEmailFilterOptions() {
-    google.script.run
-      .withSuccessHandler(function (opts) {
-        emailFilterOptions = opts;
-        setDropdownOptions('email-filter-department', opts.departments);
-        populateEmailRoleOptions();
-      })
-      .getEmailFilterOptions();
-  }
-
   /** Narrows the role dropdown to just the roles under the selected department. */
   function populateEmailRoleOptions() {
     const department = getDropdownValue('email-filter-department');
@@ -128,30 +118,8 @@
     onEmailFilterChange();
   }
 
-  function loadEmailStatsInput() {
-    const valueEls = {
-      total: document.getElementById('email-total-value'),
-      inbound: document.getElementById('email-inbound-value'),
-      outbound: document.getElementById('email-outbound-value'),
-      draft: document.getElementById('email-draft-value'),
-    };
-    Object.values(valueEls).forEach(el => { el.innerHTML = '<div class="shimmer"></div>'; });
-
-    google.script.run
-      .withSuccessHandler(function (input) {
-        emailStatsRows = input.rows;
-        emailStatsDate = input.date;
-        renderEmailStats();
-      })
-      .withFailureHandler(function (err) {
-        Object.values(valueEls).forEach(el => { el.textContent = '—'; });
-        document.getElementById('email-yesterday-sub').textContent = err.message;
-      })
-      .getEmailStatsInputYesterday();
-  }
-
   function renderEmailStats() {
-    if (!emailStatsRows) return; // still loading — loadEmailStatsInput() will call this once ready
+    if (!emailStatsRows) return; // still loading — emailLoad() will call this once the bundle is back
 
     const department = getDropdownValue('email-filter-department');
     const role = getDropdownValue('email-filter-role');
@@ -180,11 +148,11 @@
     return div.innerHTML;
   }
 
-  // Breakdown table data, cached client-side per view so switching back to
-  // an already-loaded view is instant — no repeat server round trip.
+  // All three views arrive together in the emailLoad() bundle, so switching
+  // views is a pure client-side re-render — no server round trip, ever.
   const EMAIL_VIEWS = ['daily', 'weekly', 'monthly'];
   let emailView = 'daily';
-  let emailBreakdownCache = {};
+  let emailBreakdownCache = {};   // view -> data, populated together by emailLoad()
 
   function setEmailView(view) {
     if (view === emailView) return;
@@ -192,30 +160,12 @@
     EMAIL_VIEWS.forEach(v => {
       document.getElementById('email-view-' + v).classList.toggle('active', v === view);
     });
-    loadEmailBreakdownTable();
-  }
-
-  function loadEmailBreakdownTable() {
-    if (emailBreakdownCache[emailView]) {
-      renderEmailBreakdownTable(emailBreakdownCache[emailView]);
-      return;
-    }
-
-    document.getElementById('email-daily-table').innerHTML = '<tr><td>Loading…</td></tr>';
-
-    google.script.run
-      .withSuccessHandler(function (data) {
-        emailBreakdownCache[emailView] = data;
-        renderEmailBreakdownTable(data);
-      })
-      .withFailureHandler(function (err) {
-        document.getElementById('email-daily-table').innerHTML =
-          '<tr><td>' + escapeHtml(err.message) + '</td></tr>';
-      })
-      .getEmailBreakdown(emailView, 8);
+    renderEmailBreakdownTable(emailBreakdownCache[emailView]);
   }
 
   function renderEmailBreakdownTable(data) {
+    if (!data) return; // bundle not back yet — the table still shows "Loading…"
+
     const department = getDropdownValue('email-filter-department');
     const role = getDropdownValue('email-filter-role');
 
@@ -267,21 +217,66 @@
     document.getElementById('email-daily-table').innerHTML = html;
   }
 
+  const EMAIL_STAT_KEYS = ['total', 'inbound', 'outbound', 'draft'];
+
+  /** Loads the whole tab — filters, cards, and all three breakdown views.
+   * Zero-latency path: doGet() injects the data into the page, so first open
+   * renders instantly with no server round trip. Refresh clears that global
+   * and takes the fetch path instead. */
   function emailLoad() {
     if (window.__emailFiltersLoaded) return;
     window.__emailFiltersLoaded = true;
-    loadEmailFilterOptions();
-    loadEmailStatsInput();
-    loadEmailBreakdownTable();
+
+    if (window.__EMAIL_TAB_DATA__) {
+      applyEmailTabData(window.__EMAIL_TAB_DATA__); // injected by doGet — instant
+    } else {
+      fetchEmailTabData(); // Refresh, or injection unavailable/failed
+    }
+  }
+
+  /** Populates every part of the tab from one data bundle. */
+  function applyEmailTabData(bundle) {
+    emailFilterOptions = bundle.filterOptions;
+    setDropdownOptions('email-filter-department', emailFilterOptions.departments);
+    populateEmailRoleOptions();
+
+    emailStatsRows = bundle.statsInput.rows;
+    emailStatsDate = bundle.statsInput.date;
+    renderEmailStats();
+
+    emailBreakdownCache = bundle.breakdowns;
+    renderEmailBreakdownTable(emailBreakdownCache[emailView]);
+  }
+
+  /** Fetches the bundle via one google.script.run call (fallback / Refresh). */
+  function fetchEmailTabData() {
+    EMAIL_STAT_KEYS.forEach(function (k) {
+      document.getElementById('email-' + k + '-value').innerHTML = '<div class="shimmer"></div>';
+    });
+    document.getElementById('email-daily-table').innerHTML = '<tr><td>Loading…</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(applyEmailTabData)
+      .withFailureHandler(function (err) {
+        EMAIL_STAT_KEYS.forEach(function (k) {
+          document.getElementById('email-' + k + '-value').textContent = '—';
+        });
+        document.getElementById('email-yesterday-sub').textContent = err.message;
+        document.getElementById('email-daily-table').innerHTML =
+          '<tr><td>' + escapeHtml(err.message) + '</td></tr>';
+      })
+      .getEmailTabData();
   }
 
   /** Discards all client-cached email data and re-fetches from the server.
-   * Called by the Refresh button after clearEmailCache() succeeds. */
+   * Called by the Refresh button after clearEmailCache() succeeds. The
+   * doGet-injected payload is now stale, so clear it to force a live fetch. */
   function emailForceReload() {
     emailStatsRows = null;
     emailStatsDate = null;
     emailFilterOptions = null;
     emailBreakdownCache = {};
+    window.__EMAIL_TAB_DATA__ = null;
     window.__emailFiltersLoaded = false;
     emailLoad();
   }

@@ -35,7 +35,7 @@ Each dashboard tab follows a two-file split:
 
 (Named `EmailData.js` rather than `Email.js` because Apps Script requires unique base names across *all* files regardless of extension — `Email.html` already claims "Email".)
 
-Tabs lazy-load: `switchTab()` calls `<tab>Load()` (e.g. `emailLoad()`) if that function exists, only when the tab is first clicked. Each tab's load function guards against re-fetching on repeat clicks with a `window.__<tab>FiltersLoaded`-style flag.
+Tabs lazy-load: `switchTab()` calls `<tab>Load()` (e.g. `emailLoad()`) if that function exists, only when the tab is first clicked. Each tab's load function guards against re-fetching on repeat clicks with a `window.__<tab>FiltersLoaded`-style flag. (The load function still runs on first click even for an injected tab — it just renders from the injected global instead of fetching. See "Load strategy: one call, or zero" below.)
 
 To add a new tab: add a button + `<?!= include(...) ?>` panel in `Index.html`'s tab bar/panel list, create `<Tab>.html` + `<Tab>Data.js`, and wire a `switchTab()` hook for the new tab's load function.
 
@@ -60,6 +60,18 @@ The script is bound (`SpreadsheetApp.getActiveSpreadsheet()`), not `openById` �
 3. Do all subsequent filtering/aggregation for dropdown or view-toggle changes in browser JS, with **zero** further `google.script.run` calls.
 
 Follow this for any new interactive tab rather than re-querying the server on every UI change.
+
+### Load strategy: one call, or zero
+
+Building on the point above (each `google.script.run` is ~1–3s), there are three escalating levels for how a tab gets its initial data. Pick per tab:
+
+1. **Many calls (avoid).** A separate `google.script.run` per widget multiplies the fixed bridge latency. Don't.
+2. **One bundled call.** Give the tab a single server function that returns *everything* it needs in one object — filters, cards, every view — so the client makes exactly one round trip and renders the whole tab together. `getEmailTabData()` in `EmailData.js` is the reference: it composes the already-cached per-widget getters (`getEmailFilterOptions`, `getEmailStatsInputYesterday`, `getEmailBreakdown` × daily/weekly/monthly), so it stays cheap and `clearEmailCache()` still invalidates all of it. This is the default for a lazy-loaded tab.
+3. **Zero calls (server-side injection).** For the tab people land on most, skip the round trip entirely: `doGet()` computes the bundle server-side (`emailTabDataJson_()`) and injects it into the page as a JS global (`window.__EMAIL_TAB_DATA__`, printed via `<?!= emailTabData ?>` in `Index.html`). The tab's load function renders synchronously from that global if present, and falls back to the one-call fetch (level 2) if it's absent or `null`. `emailLoad()` shows this shape.
+
+**Tradeoff of level 3, and the rule for future tabs:** injected data is computed on *every* page load — even for a tab nobody opens that visit — and adds to initial page-render time. So **inject only the default/highest-traffic tab; use the one-call fetch (level 2) for the rest.** The injection is also a page-load snapshot: it goes stale if the sheet changes while the page is open, until Refresh (which nulls the global and forces a live fetch) or a reload.
+
+`emailTabDataJson_()` is wrapped in try/catch and returns the literal `'null'` on failure, so a data error degrades to the client's fetch-and-show-error path in that one tab instead of throwing out of `doGet()` and breaking the whole page. Keep that guard on any tab you inject. It also replaces every `<` in the JSON with its equivalent unicode escape (`.replace(/</g, ...)`) so a stray `</script>` in the data can't break out of the injecting `<script>` tag.
 
 ### Email tab specifics
 

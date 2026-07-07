@@ -1,8 +1,27 @@
 function doGet() {
-  return HtmlService.createTemplateFromFile('Index')
+  const template = HtmlService.createTemplateFromFile('Index');
+  // Inline the Email tab's data straight into the page so it renders with zero
+  // google.script.run round trips (each of those costs ~1-3s of bridge latency).
+  // Index.html reads this via <?!= emailTabData ?>. See getEmailTabData().
+  template.emailTabData = emailTabDataJson_();
+  return template
     .evaluate()
     .setTitle('PRISM+ CSO Performance Dashboard')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+}
+
+/**
+ * Email tab data as a JS-literal string safe to inject into a <script> tag.
+ * Returns the literal 'null' on any failure so a data error degrades to the
+ * client's fetch-and-show-error path instead of breaking the whole page.
+ */
+function emailTabDataJson_() {
+  try {
+    // Escape '<' so a stray '</script>' in the data can't break out of the tag.
+    return JSON.stringify(getEmailTabData()).replace(/</g, '\\u003c');
+  } catch (err) {
+    return 'null';
+  }
 }
 
 /** Lets Index.html pull in other .html files via <?!= include('Name') ?>. */
