@@ -242,9 +242,6 @@
     }
 
     .dropdown-menu-item {
-      display: flex;
-      align-items: center;
-      gap: 6px;
       font-size: 13px;
       color: #1a1a1a;
       padding: 7px 10px;
@@ -254,14 +251,7 @@
     }
 
     .dropdown-menu-item:hover { background: #f5f5f5; }
-    .dropdown-menu-item.selected { font-weight: 600; }
-
-    .dropdown-menu-check {
-      width: 14px;
-      flex-shrink: 0;
-      color: #1a1a2e;
-      font-size: 12px;
-    }
+    .dropdown-menu-item.selected { font-weight: 700; color: #1a1a2e; }
 
     .cards {
       display: grid;
@@ -523,7 +513,7 @@
     item.className = 'dropdown-menu-item';
     item.dataset.value = value;
     item.dataset.label = label;
-    item.innerHTML = '<span class="dropdown-menu-check"></span>' + escapeHtmlText(label);
+    item.innerHTML = escapeHtmlText(label);
     item.addEventListener('click', function () { selectDropdownOption(id, value); });
     return item;
   }
@@ -550,7 +540,6 @@
     root.querySelectorAll('.dropdown-menu-item').forEach(item => {
       const isSelected = item.dataset.value === value;
       item.classList.toggle('selected', isSelected);
-      item.querySelector('.dropdown-menu-check').textContent = isSelected ? '✓' : '';
       if (isSelected) matchedLabel = item.dataset.label;
     });
     if (labelEl) labelEl.textContent = matchedLabel;
