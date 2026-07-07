@@ -9,59 +9,58 @@
 
     body {
       font-family: 'Segoe UI', sans-serif;
-      background: #f0f2f5;
+      background: #f4f4f2;
+      background-image: radial-gradient(circle, #e3e3e0 1px, transparent 1px);
+      background-size: 22px 22px;
       min-height: 100vh;
     }
 
-    .header {
-      background: #1a1a1a;
-      color: white;
-      padding: 18px 32px;
+    .nav-wrap {
       display: flex;
+      justify-content: center;
+      padding: 24px 16px 8px;
+    }
+
+    .pill-nav {
+      display: inline-flex;
       align-items: center;
-      gap: 12px;
+      gap: 4px;
+      max-width: 100%;
+      background: #fff;
+      border-radius: 999px;
+      padding: 8px 10px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+      overflow-x: auto;
     }
 
-    .header-title {
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: 0.2px;
-    }
-
-    .header-title span { color: white; }
-
-    .tab-bar {
-      background: white;
-      border-bottom: 1px solid #e8e8e8;
-      display: flex;
-      gap: 0;
-      padding: 0 24px;
-    }
-
-    .tab {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 14px 20px;
-      font-size: 13.5px;
-      font-weight: 500;
-      color: #666;
-      cursor: pointer;
-      border-bottom: 3px solid transparent;
-      transition: color 0.15s, border-color 0.15s;
+    .pill-nav-brand {
+      font-weight: 800;
+      font-size: 14px;
+      color: #1a1a1a;
+      padding: 0 14px 0 10px;
       white-space: nowrap;
-      user-select: none;
     }
 
-    .tab:hover { color: #1a1a2e; }
-
-    .tab.active {
-      color: #1a1a2e;
-      font-weight: 700;
-      border-bottom-color: #1a1a2e;
+    .pill-nav-item {
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #555;
+      padding: 9px 18px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
     }
 
-    .tab-icon { font-size: 15px; }
+    .pill-nav-item:hover:not(.active) { background: #f2f2f2; }
+
+    .pill-nav-item.active {
+      background: #1a1a1a;
+      color: #fff;
+    }
 
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
@@ -378,27 +377,26 @@
 
 <body>
 
-<div class="header">
-  <div class="header-title"><span>PRISM+</span> CSO Performance Dashboard</div>
-</div>
+<div class="nav-wrap">
+  <nav class="pill-nav">
+    <span class="pill-nav-brand">PRISM+</span>
 
-<div class="tab-bar">
-  <div class="tab active" onclick="switchTab('case', event)">
-    <span class="tab-icon">🗂️</span> Case
-  </div>
+    <button type="button" class="pill-nav-item active" onclick="switchTab('case', event)">
+      🗂️ Case
+    </button>
 
-  <div class="tab" onclick="switchTab('messaging-session', event)">
-    <span class="tab-icon">💬</span> Messaging Session
-  </div>
+    <button type="button" class="pill-nav-item" onclick="switchTab('messaging-session', event)">
+      💬 Messaging Session
+    </button>
 
-  <div class="tab" onclick="switchTab('voice-call', event)">
-    <span class="tab-icon">📞</span> Voice Call
-  </div>
+    <button type="button" class="pill-nav-item" onclick="switchTab('voice-call', event)">
+      📞 Voice Call
+    </button>
 
-  <div class="tab" onclick="switchTab('email', event)">
-    <span class="tab-icon">📧</span> Email
-  </div>
-
+    <button type="button" class="pill-nav-item" onclick="switchTab('email', event)">
+      📧 Email
+    </button>
+  </nav>
 </div>
 
 <!-- Case -->
@@ -425,7 +423,7 @@
 
 <script>
   function switchTab(name, e) {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.pill-nav-item').forEach(t => t.classList.remove('active'));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
 
     if (e && e.currentTarget) {
