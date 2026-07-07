@@ -422,6 +422,70 @@
       font-size: 15px;
       font-weight: 500;
     }
+
+    .site-footer {
+      max-width: 1280px;
+      margin: 40px auto 24px;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #999;
+    }
+
+    .site-footer a {
+      color: #555;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .site-footer a:hover { text-decoration: underline; }
+
+    .page-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: #1a1a2e;
+      margin-bottom: 4px;
+    }
+
+    .page-sub {
+      font-size: 13px;
+      color: #999;
+      margin-bottom: 24px;
+    }
+
+    .release {
+      background: #fff;
+      border-radius: 14px;
+      padding: 24px 28px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+      margin-bottom: 20px;
+    }
+
+    .release-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #1a1a2e;
+    }
+
+    .release-date {
+      font-size: 12px;
+      color: #aaa;
+      margin-bottom: 12px;
+    }
+
+    .release ul {
+      margin: 0 0 0 18px;
+      padding: 0;
+    }
+
+    .release li {
+      font-size: 14px;
+      color: #333;
+      margin-bottom: 6px;
+      line-height: 1.5;
+    }
   </style>
 </head>
 
@@ -468,6 +532,16 @@
 <div class="tab-panel" id="panel-email">
   <?!= include('Email') ?>
 </div>
+
+<!-- Release Notes: reachable only via the footer link, not a nav tab -->
+<div class="tab-panel" id="panel-release-notes">
+  <?!= include('ReleaseNotes') ?>
+</div>
+
+<footer class="site-footer">
+  <span>PRISM+ CSO Performance Dashboard</span>
+  <a href="#" onclick="switchTab('release-notes', event); return false;">Release Notes</a>
+</footer>
 
 
 
