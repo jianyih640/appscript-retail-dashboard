@@ -12,7 +12,7 @@
 
     <div class="filter-row">
       <span class="filter-label">Email Sender Role</span>
-      <div class="dropdown" id="email-filter-role" data-value="" data-onchange="renderEmailStats">
+      <div class="dropdown" id="email-filter-role" data-value="" data-onchange="onEmailFilterChange">
         <button type="button" class="filter-select dropdown-toggle" onclick="toggleDropdownMenu('email-filter-role', event)">
           <span class="dropdown-toggle-label">All</span>
         </button>
@@ -98,9 +98,19 @@
     setDropdownOptions('email-filter-role', roles);
   }
 
+  /** Called whenever either filter dropdown changes — refreshes the cards
+   * and re-renders whichever breakdown-table view is currently showing,
+   * from data already cached client-side (no new server round trip). */
+  function onEmailFilterChange() {
+    renderEmailStats();
+    if (emailBreakdownCache[emailView]) {
+      renderEmailBreakdownTable(emailBreakdownCache[emailView]);
+    }
+  }
+
   function onEmailDepartmentChange() {
     populateEmailRoleOptions();
-    renderEmailStats();
+    onEmailFilterChange();
   }
 
   function loadEmailStatsInput() {
@@ -191,22 +201,49 @@
   }
 
   function renderEmailBreakdownTable(data) {
+    const department = getDropdownValue('email-filter-department');
+    const role = getDropdownValue('email-filter-role');
+
+    const rows = data.rows.filter(r =>
+      (!department || r.department === department) &&
+      (!role || r.role === role)
+    );
+
+    const bucketKeys = data.dates.map(d => d.key);
+    const grandTotals = {}; // bucketKey -> count
+    const typeTotals = {}; // type -> bucketKey -> count
+    const categoryTotals = {}; // type -> category -> bucketKey -> count
+
+    rows.forEach(r => {
+      grandTotals[r.bucketKey] = (grandTotals[r.bucketKey] || 0) + r.count;
+
+      if (!typeTotals[r.type]) typeTotals[r.type] = {};
+      typeTotals[r.type][r.bucketKey] = (typeTotals[r.type][r.bucketKey] || 0) + r.count;
+
+      if (!categoryTotals[r.type]) categoryTotals[r.type] = {};
+      if (!categoryTotals[r.type][r.category]) categoryTotals[r.type][r.category] = {};
+      categoryTotals[r.type][r.category][r.bucketKey] = (categoryTotals[r.type][r.category][r.bucketKey] || 0) + r.count;
+    });
+
     let html = '<thead><tr><th>Email Dashboard</th>';
     data.dates.forEach(d => { html += `<th>${escapeHtml(d.label)}</th>`; });
     html += '</tr></thead><tbody>';
 
     html += '<tr class="dtable-total"><td># of Emails</td>';
-    data.totals.forEach(v => { html += `<td>${v.toLocaleString()}</td>`; });
+    bucketKeys.forEach(k => { html += `<td>${(grandTotals[k] || 0).toLocaleString()}</td>`; });
     html += '</tr>';
 
-    data.types.forEach(typeRow => {
-      html += `<tr class="dtable-type"><td>${escapeHtml(typeRow.type)}</td>`;
-      typeRow.totals.forEach(v => { html += `<td>${v.toLocaleString()}</td>`; });
+    data.typeOrder.forEach(type => {
+      html += `<tr class="dtable-type"><td>${escapeHtml(type)}</td>`;
+      bucketKeys.forEach(k => { html += `<td>${((typeTotals[type] || {})[k] || 0).toLocaleString()}</td>`; });
       html += '</tr>';
 
-      typeRow.categories.forEach(catRow => {
-        html += `<tr class="dtable-category"><td>${escapeHtml(catRow.category)}</td>`;
-        catRow.totals.forEach(v => { html += `<td>${v.toLocaleString()}</td>`; });
+      (data.categoryOrderByType[type] || []).forEach(category => {
+        html += `<tr class="dtable-category"><td>${escapeHtml(category)}</td>`;
+        bucketKeys.forEach(k => {
+          const count = ((categoryTotals[type] || {})[category] || {})[k] || 0;
+          html += `<td>${count.toLocaleString()}</td>`;
+        });
         html += '</tr>';
       });
     });

@@ -153,19 +153,25 @@ function buildMonthlyBuckets(months, timezone) {
 }
 
 /**
- * Sums getEmailData() rows into the given buckets, broken down by email_type
- * then email_category. Types/categories are discovered from the data (not
- * hardcoded) so new values in the sheet show up automatically. Shape:
- *   { dates: [{key, label}], totals: [...], types: [{type, totals, categories: [{category, totals}]}] }
+ * Buckets getEmailData() rows by date (server-side, respecting the script's
+ * timezone) but does NOT collapse department/role — those stay on each row
+ * so Email.html can filter by them client-side without another server round
+ * trip. Also returns typeOrder/categoryOrderByType so the client doesn't
+ * need to re-derive the sheet's report ordering itself. Shape:
+ *   {
+ *     dates: [{key, label}],
+ *     typeOrder: [...],
+ *     categoryOrderByType: { [type]: [...] },
+ *     rows: [{ bucketKey, type, category, department, role, count }],
+ *   }
  */
 function aggregateEmailBreakdown(buckets, bucketKeyOf) {
   const bucketKeys = buckets.map(b => b.key);
   const bucketKeySet = new Set(bucketKeys);
 
-  const totalsByBucket = {};
-  bucketKeys.forEach(k => { totalsByBucket[k] = 0; });
-
-  const typeBuckets = {}; // type -> { totalsByBucket, categories: { category -> totalsByBucket } }
+  const leafTotals = {}; // JSON-stringified [bucketKey,type,category,department,role] -> count
+  const typeTotals = {}; // type -> count, for ordering
+  const categoryTotalsByType = {}; // type -> category -> count, for ordering
 
   getEmailData().forEach(row => {
     const bucketKey = bucketKeyOf(new Date(row.email_date));
@@ -173,22 +179,27 @@ function aggregateEmailBreakdown(buckets, bucketKeyOf) {
 
     const type = row.email_type || 'Unknown';
     const category = row.email_category || 'Unspecified';
+    const department = row.department || '';
+    const role = row.email_sender_role || '';
     const count = Number(row.email_count || 0);
 
-    totalsByBucket[bucketKey] += count;
+    const leafKey = JSON.stringify([bucketKey, type, category, department, role]);
+    leafTotals[leafKey] = (leafTotals[leafKey] || 0) + count;
 
-    if (!typeBuckets[type]) typeBuckets[type] = { totalsByBucket: {}, categories: {} };
-    typeBuckets[type].totalsByBucket[bucketKey] = (typeBuckets[type].totalsByBucket[bucketKey] || 0) + count;
+    typeTotals[type] = (typeTotals[type] || 0) + count;
+    if (!categoryTotalsByType[type]) categoryTotalsByType[type] = {};
+    categoryTotalsByType[type][category] = (categoryTotalsByType[type][category] || 0) + count;
+  });
 
-    if (!typeBuckets[type].categories[category]) typeBuckets[type].categories[category] = {};
-    typeBuckets[type].categories[category][bucketKey] =
-      (typeBuckets[type].categories[category][bucketKey] || 0) + count;
+  const rows = Object.keys(leafTotals).map(leafKey => {
+    const [bucketKey, type, category, department, role] = JSON.parse(leafKey);
+    return { bucketKey, type, category, department, role, count: leafTotals[leafKey] };
   });
 
   const preferredTypeOrder = ['Inbound', 'Outbound', 'Draft'];
-  const types = [
-    ...preferredTypeOrder.filter(t => typeBuckets[t]),
-    ...Object.keys(typeBuckets).filter(t => !preferredTypeOrder.includes(t)).sort(),
+  const typeOrder = [
+    ...preferredTypeOrder.filter(t => typeTotals[t] !== undefined),
+    ...Object.keys(typeTotals).filter(t => !preferredTypeOrder.includes(t)).sort(),
   ];
 
   // Matches the category order from the source Sheet's report. Any category
@@ -199,32 +210,17 @@ function aggregateEmailBreakdown(buckets, bucketKeyOf) {
     Outbound: ['New', 'Reply To Customer', 'Follow Up Email', 'Email Verification'],
   };
 
-  const sumAcrossBuckets = obj => bucketKeys.reduce((s, k) => s + (obj[k] || 0), 0);
-
-  const typeRows = types.map(type => {
-    const bucket = typeBuckets[type];
-    const allCategoryNames = Object.keys(bucket.categories);
+  const categoryOrderByType = {};
+  typeOrder.forEach(type => {
+    const allCategoryNames = Object.keys(categoryTotalsByType[type] || {});
     const knownCategoryNames = (preferredCategoryOrder[type] || []).filter(c => allCategoryNames.includes(c));
     const otherCategoryNames = allCategoryNames
       .filter(c => !knownCategoryNames.includes(c))
-      .sort((a, b) => sumAcrossBuckets(bucket.categories[b]) - sumAcrossBuckets(bucket.categories[a]));
-    const categoryNames = [...knownCategoryNames, ...otherCategoryNames];
-
-    return {
-      type,
-      totals: bucketKeys.map(k => bucket.totalsByBucket[k] || 0),
-      categories: categoryNames.map(category => ({
-        category,
-        totals: bucketKeys.map(k => bucket.categories[category][k] || 0),
-      })),
-    };
+      .sort((a, b) => categoryTotalsByType[type][b] - categoryTotalsByType[type][a]);
+    categoryOrderByType[type] = [...knownCategoryNames, ...otherCategoryNames];
   });
 
-  return {
-    dates: buckets,
-    totals: bucketKeys.map(k => totalsByBucket[k]),
-    types: typeRows,
-  };
+  return { dates: buckets, typeOrder, categoryOrderByType, rows };
 }
 
 /**
@@ -235,7 +231,7 @@ function aggregateEmailBreakdown(buckets, bucketKeyOf) {
 function getEmailBreakdown(granularity, periods) {
   const count = periods || 8;
 
-  return withCache(`emailBreakdown:v2:${granularity}:${count}`, EMAIL_STATS_CACHE_TTL, () => {
+  return withCache(`emailBreakdown:v3:${granularity}:${count}`, EMAIL_STATS_CACHE_TTL, () => {
     const timezone = Session.getScriptTimeZone();
 
     if (granularity === 'weekly') {
