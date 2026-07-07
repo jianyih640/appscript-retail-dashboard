@@ -65,6 +65,29 @@
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
+    /* Shared refresh button (clears the server cache + re-fetches a tab's data). */
+    .refresh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: none;
+      background: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: #555;
+      padding: 9px 16px;
+      border-radius: 999px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+      cursor: pointer;
+      transition: color 0.15s, background 0.15s;
+    }
+    .refresh-btn:hover:not(:disabled) { background: #f2f2f2; }
+    .refresh-btn:disabled { color: #aaa; cursor: default; }
+    .refresh-btn .refresh-icon { display: inline-block; }
+    .refresh-btn.is-refreshing .refresh-icon { animation: refresh-spin 0.8s linear infinite; }
+    @keyframes refresh-spin { to { transform: rotate(360deg); } }
+
     .container {
       max-width: 1280px;
       margin: 24px auto;

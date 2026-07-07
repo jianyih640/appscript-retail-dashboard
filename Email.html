@@ -1,5 +1,15 @@
+<style>
+  .email-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+</style>
+
 <div class="container">
-  <div class="filters">
+  <div class="email-header">
+    <div class="filters">
     <div class="filter-row">
       <span class="filter-label">Department</span>
       <div class="dropdown" id="email-filter-department" data-value="" data-onchange="onEmailDepartmentChange">
@@ -19,6 +29,11 @@
         <div class="dropdown-menu" hidden></div>
       </div>
     </div>
+    </div><!-- /.filters -->
+
+    <button type="button" class="refresh-btn" id="email-refresh-btn" onclick="refreshData(this)">
+      <span class="refresh-icon">↻</span> Refresh
+    </button>
   </div>
 
   <div class="cards">
@@ -258,5 +273,41 @@
     loadEmailFilterOptions();
     loadEmailStatsInput();
     loadEmailBreakdownTable();
+  }
+
+  /** Discards all client-cached email data and re-fetches from the server.
+   * Called by the Refresh button after clearEmailCache() succeeds. */
+  function emailForceReload() {
+    emailStatsRows = null;
+    emailStatsDate = null;
+    emailFilterOptions = null;
+    emailBreakdownCache = {};
+    window.__emailFiltersLoaded = false;
+    emailLoad();
+  }
+
+  /** Clears the server-side script cache for this tab, then re-fetches its
+   * data. Use after the source sheet has been re-exported — the cache is
+   * TTL-based (up to 6h) and does NOT clear itself on a source refresh. */
+  function refreshData(btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.classList.add('is-refreshing');
+
+    function done() {
+      btn.disabled = false;
+      btn.classList.remove('is-refreshing');
+    }
+
+    google.script.run
+      .withSuccessHandler(function () {
+        emailForceReload();
+        done();
+      })
+      .withFailureHandler(function (err) {
+        done();
+        alert('Refresh failed: ' + err.message);
+      })
+      .clearEmailCache();
   }
 </script>

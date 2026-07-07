@@ -16,6 +16,21 @@ function withCache(cacheKey, ttlSeconds, compute) {
   return result;
 }
 
+/**
+ * Clears every cache key the Email tab reads, so the next load recomputes
+ * straight from the sheet. Called by the header "Refresh" button after the
+ * source data is re-exported (the cache doesn't expire on a source refresh —
+ * it's TTL-based, up to 6h stale). Keep this key list in sync with the keys
+ * passed to withCache() by the getEmail* functions below.
+ */
+function clearEmailCache() {
+  const keys = ['emailFilterOptions:v2', 'emailStatsInputYesterday'];
+  // The client only ever requests 8 periods (see loadEmailBreakdownTable).
+  ['daily', 'weekly', 'monthly'].forEach(g => keys.push('emailBreakdown:v3:' + g + ':8'));
+  CacheService.getScriptCache().removeAll(keys);
+  return true;
+}
+
 /** Data for the Email tab. Only sheet wired up so far. */
 function getEmailData() {
   return getData(EMAIL_SHEET_NAME);
