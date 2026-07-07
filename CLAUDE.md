@@ -51,7 +51,7 @@ The script is bound (`SpreadsheetApp.getActiveSpreadsheet()`), not `openById` �
 - The cache is **shared across every user** of the deployed web app (script-level, not per-user/per-document) — one user's request can warm the cache for everyone else.
 - **6 hours (21600s) is the hard max TTL** Apps Script allows; it's already maxed out for the email data because the underlying BigQuery→Sheet export only refreshes once a day.
 - **Bump the cache key (e.g. add/increment a `:v2` suffix) whenever a cached function's return shape changes.** Otherwise a stale cached payload in the old shape gets served and silently breaks client code expecting new fields (this happened once with `getEmailFilterOptions()`'s `rolesByDepartment` addition).
-- **Cached values are gzip+base64 compressed** (`zip_`/`unzip_`). `CacheService` caps a value at ~100KB per key; the uncompressed email payload grew past that and `cache.put()` threw `Argument too large: value`, which broke the whole request. Compression (JSON shrinks ~5–10×) brings it back under the cap. Reads try to un-gzip and fall back to recompute on any failure (so old uncompressed entries self-heal), and a failed `put` is swallowed — the computed result is served **uncached** rather than throwing. If a payload is so big it won't fit even compressed, that's the signal to aggregate server-side instead of shipping row-level data to the client.
+- **Cached values are gzip+base64 compressed** (`zip_`/`unzip_`). `CacheService` caps a value at ~100KB per key; as the sheet grew, an uncompressed payload crossed that and `cache.put()` threw `Argument too large: value`, breaking the whole request. Compression (JSON shrinks ~5–10×) buys headroom. Reads try to un-gzip and fall back to recompute on any failure (so old uncompressed entries self-heal), and a failed `put` is swallowed — the computed result is served **uncached** rather than throwing. If a payload is ever too big even compressed, that's the signal to aggregate server-side instead of shipping row-level data to the client.
 
 ### Client-side performance pattern
 
@@ -61,16 +61,6 @@ The script is bound (`SpreadsheetApp.getActiveSpreadsheet()`), not `openById` �
 3. Do all subsequent filtering/aggregation for dropdown or view-toggle changes in browser JS, with **zero** further `google.script.run` calls.
 
 Follow this for any new interactive tab rather than re-querying the server on every UI change.
-
-### Load strategy: one bundled call
-
-Building on the point above (each `google.script.run` is ~1–3s), a tab should fetch its initial data in **one** call, not one-per-widget. Give the tab a single server function that returns *everything* it needs in one object — filters, cards, every view — so the client makes exactly one round trip and renders the whole tab together.
-
-`getEmailTabData()` in `EmailData.js` is the reference: it composes the already-cached per-widget getters (`getEmailFilterOptions`, `getEmailStatsInputYesterday`, `getEmailBreakdown` × daily/weekly/monthly), so `clearEmailCache()` still invalidates all of it. `emailLoad()` in `Email.html` calls it once and renders the whole tab.
-
-**Read the sheet once per request.** The getters above all go through `getEmailData()`, which is **memoized per execution** (`__emailRowsMemo`) — otherwise a bundled call that hits a cold cache reads the whole sheet once per getter (5×), which was the main cold-load slowdown. Apps Script gives every request a fresh runtime, so the memo never leaks stale data between calls. Keep any new tab's getters going through one memoized sheet-read the same way.
-
-**Rejected: server-side injection at `doGet`.** We tried computing the bundle in `doGet()` and injecting it into the page as a JS global (zero round trips). It backfired: `doGet` is synchronous and blocks *first paint of the entire dashboard* — every tab — on that one tab's computation, which on a cold cache is seconds. Not worth it. If you ever revisit zero-latency, pair it with a time-driven trigger that keeps the cache warm so `doGet` never does cold work — don't inject against a cold cache.
 
 ### Email tab specifics
 

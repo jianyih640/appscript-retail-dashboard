@@ -54,33 +54,9 @@ function clearEmailCache() {
   return true;
 }
 
-/** Data for the Email tab. Memoized for the life of a single execution so the
- * five getEmail* computations below share ONE sheet read instead of each
- * re-reading the whole sheet (the main cold-cache slowdown). Apps Script gives
- * every request a fresh runtime, so this never serves stale data across calls. */
-let __emailRowsMemo = null;
+/** Data for the Email tab. Only sheet wired up so far. */
 function getEmailData() {
-  if (!__emailRowsMemo) __emailRowsMemo = getData(EMAIL_SHEET_NAME);
-  return __emailRowsMemo;
-}
-
-/**
- * Everything the Email tab needs in one payload, so the client makes a single
- * google.script.run call instead of ~5. Each call pays ~1-3s of Apps Script
- * bridge latency regardless of how little it computes, so collapsing them is
- * the big win. Composes the already-cached getters below, so it stays cheap
- * and honors the same cache — clearEmailCache() invalidates all of it.
- */
-function getEmailTabData() {
-  return {
-    filterOptions: getEmailFilterOptions(),
-    statsInput: getEmailStatsInputYesterday(),
-    breakdowns: {
-      daily: getEmailBreakdown('daily', 8),
-      weekly: getEmailBreakdown('weekly', 8),
-      monthly: getEmailBreakdown('monthly', 8),
-    },
-  };
+  return getData(EMAIL_SHEET_NAME);
 }
 
 /**
