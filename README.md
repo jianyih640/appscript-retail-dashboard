@@ -16,6 +16,21 @@ This repo is meant to be **duplicated** — each team/project gets its own copy,
 
 See `CLAUDE.md` for a deeper architecture walkthrough (caching strategy, tab pattern, client-side performance conventions) if you're extending this with AI assistance.
 
+## Is Apps Script the right fit? (read before you build on this)
+
+This template is good for **internal, low-traffic dashboards where "a few seconds to load" is acceptable** and the people maintaining it aren't full-time engineers. It is not, and can't be made into, a fast consumer-grade web app. Two platform limits set a hard ceiling that no amount of caching or code optimization in this repo can remove:
+
+- **`google.script.run` costs ~1–3 seconds per call**, fixed, regardless of how little work the call does. It's a sandboxed iframe message-passing bridge, not a normal HTTP request — there's no way to make it behave like `fetch()`.
+- **`SpreadsheetApp` reads a Google Sheet cell-by-cell through the Sheets backend.** It's fine for hundreds to low thousands of rows; it does not scale like a real, indexed database.
+
+On top of that, every page load re-renders `Index.html` server-side (`doGet()`) — there's no CDN-cached static bundle the way a React/Next.js app would have.
+
+**Rule of thumb:**
+- **Stay on Apps Script** if: the dashboard is for a small internal audience, the data fits comfortably in a Sheet (thousands, not millions, of rows), a few seconds of load time is fine, and you want zero hosting cost/infra to maintain — anyone with Sheet access can duplicate and run this without provisioning anything.
+- **Move to a real backend (e.g. Cloud Run + a proper database, with a React/static frontend) instead of extending this further** if: you need sub-second loads, the data has grown past what a Sheet/`SpreadsheetApp` can serve quickly, you need real-time/streaming updates, the audience is large enough that Apps Script's shared script-cache and per-request execution limits start to bite, or you're duplicating so much custom logic into `Code.js`/`*Data.js` files that it's effectively becoming a real application anyway.
+
+That's a rewrite, not a migration — different serving model, different data store, no more `google.script.run`/`HtmlService` — so only take it on if the speed/scale problem is a genuine business cost, not just an occasional annoyance.
+
 ## Prerequisites
 
 - [Node.js](https://nodejs.org/) (any recent LTS)
