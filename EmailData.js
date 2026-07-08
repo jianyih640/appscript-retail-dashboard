@@ -47,9 +47,8 @@ function unzip_(str) {
  * passed to withCache() by the getEmail* functions below.
  */
 function clearEmailCache() {
-  const keys = ['emailFilterOptions:v2', 'emailStatsInputYesterday'];
   // The client only ever requests 8 periods (see loadEmailBreakdownTable).
-  ['daily', 'weekly', 'monthly'].forEach(g => keys.push('emailBreakdown:v3:' + g + ':8'));
+  const keys = ['emailFilterOptions:v2', 'emailStatsInputYesterday', 'emailBreakdownBundle:v1:8'];
   CacheService.getScriptCache().removeAll(keys);
   return true;
 }
@@ -92,13 +91,12 @@ function getEmailFilterOptions() {
  */
 function getEmailStatsInputYesterday() {
   return withCache('emailStatsInputYesterday', EMAIL_STATS_CACHE_TTL, () => {
-    const timezone = Session.getScriptTimeZone();
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = Utilities.formatDate(yesterday, timezone, 'yyyy-MM-dd');
+    const yesterdayStr = dayKeyOf(yesterday);
 
     const rows = getEmailData()
-      .filter(row => Utilities.formatDate(new Date(row.email_date), timezone, 'yyyy-MM-dd') === yesterdayStr)
+      .filter(row => dayKeyOf(new Date(row.email_date)) === yesterdayStr)
       .map(row => ({
         department: row.department,
         role: row.email_sender_role,
@@ -116,6 +114,24 @@ function mondayOf(date) {
   const daysSinceMonday = (d.getDay() + 6) % 7; // Mon=0 ... Sun=6
   d.setDate(d.getDate() - daysSinceMonday);
   return d;
+}
+
+// Fast per-row date keys. Utilities.formatDate costs ~0.5-1ms PER CALL, which
+// at one call per sheet row was the dominant cost of every breakdown/stats
+// computation. Apps Script's V8 runtime runs in the script's timezone
+// (appsscript.json "timeZone"), so plain Date getters produce the same
+// yyyy-MM-dd / yyyy-MM keys ~100x faster. Utilities.formatDate is still fine
+// for bucket *labels* (a handful of calls), just never per row.
+function pad2_(n) { return n < 10 ? '0' + n : '' + n; }
+
+/** yyyy-MM-dd in the script timezone. */
+function dayKeyOf(date) {
+  return date.getFullYear() + '-' + pad2_(date.getMonth() + 1) + '-' + pad2_(date.getDate());
+}
+
+/** yyyy-MM in the script timezone. */
+function monthKeyOf(date) {
+  return date.getFullYear() + '-' + pad2_(date.getMonth() + 1);
 }
 
 /** Last `days` days ending yesterday, most recent first. */
@@ -203,7 +219,7 @@ function buildMonthlyBuckets(months, timezone) {
  *     rows: [{ bucketKey, type, category, department, role, count }],
  *   }
  */
-function aggregateEmailBreakdown(buckets, bucketKeyOf) {
+function aggregateEmailBreakdown(sheetRows, buckets, bucketKeyOf) {
   const bucketKeys = buckets.map(b => b.key);
   const bucketKeySet = new Set(bucketKeys);
 
@@ -211,7 +227,7 @@ function aggregateEmailBreakdown(buckets, bucketKeyOf) {
   const typeTotals = {}; // type -> count, for ordering
   const categoryTotalsByType = {}; // type -> category -> count, for ordering
 
-  getEmailData().forEach(row => {
+  sheetRows.forEach(row => {
     const bucketKey = bucketKeyOf(new Date(row.email_date));
     if (!bucketKeySet.has(bucketKey)) return;
 
@@ -262,28 +278,26 @@ function aggregateEmailBreakdown(buckets, bucketKeyOf) {
 }
 
 /**
- * Email volume breakdown for the Email tab's table. granularity is 'daily'
- * (last `periods` days), 'weekly' (last `periods` complete Mon–Sun weeks),
- * or 'monthly' (last `periods` complete calendar months).
+ * All three email volume breakdowns (daily = last `periods` days, weekly =
+ * last `periods` complete Mon–Sun weeks, monthly = last `periods` complete
+ * calendar months) computed from a SINGLE sheet read. The read dominates the
+ * cost — the three aggregations are cheap by comparison — so one call for all
+ * views is as fast as one view was, and the client gets every toggle warm at
+ * once. Shape: { daily, weekly, monthly }, each as documented on
+ * aggregateEmailBreakdown().
  */
-function getEmailBreakdown(granularity, periods) {
+function getEmailBreakdownBundle(periods) {
   const count = periods || 8;
 
-  return withCache(`emailBreakdown:v3:${granularity}:${count}`, EMAIL_STATS_CACHE_TTL, () => {
-    const timezone = Session.getScriptTimeZone();
+  return withCache(`emailBreakdownBundle:v1:${count}`, EMAIL_STATS_CACHE_TTL, () => {
+    const timezone = Session.getScriptTimeZone(); // for bucket labels only
+    const sheetRows = getEmailData();
 
-    if (granularity === 'weekly') {
-      const buckets = buildWeeklyBuckets(count, timezone);
-      return aggregateEmailBreakdown(buckets, date => Utilities.formatDate(mondayOf(date), timezone, 'yyyy-MM-dd'));
-    }
-
-    if (granularity === 'monthly') {
-      const buckets = buildMonthlyBuckets(count, timezone);
-      return aggregateEmailBreakdown(buckets, date => Utilities.formatDate(date, timezone, 'yyyy-MM'));
-    }
-
-    const buckets = buildDailyBuckets(count, timezone);
-    return aggregateEmailBreakdown(buckets, date => Utilities.formatDate(date, timezone, 'yyyy-MM-dd'));
+    return {
+      daily: aggregateEmailBreakdown(sheetRows, buildDailyBuckets(count, timezone), dayKeyOf),
+      weekly: aggregateEmailBreakdown(sheetRows, buildWeeklyBuckets(count, timezone), date => dayKeyOf(mondayOf(date))),
+      monthly: aggregateEmailBreakdown(sheetRows, buildMonthlyBuckets(count, timezone), monthKeyOf),
+    };
   });
 }
 
