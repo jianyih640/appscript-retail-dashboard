@@ -102,13 +102,20 @@
   </div>
 
   <div class="tab-bar">
-    <div class="tab" id="tab-retail" onclick="switchTab('retail')">
+    <div class="tab active" id="tab-retail" onclick="switchTab('retail')">
       <span class="tab-icon">🏬</span> Retail
+    </div>
+    <div class="tab" id="tab-salesperson" onclick="switchTab('salesperson')">
+      <span class="tab-icon">👤</span> Sales Person
     </div>
   </div>
 
   <div class="tab-panel active" id="panel-retail">
     <?!= include('Retail') ?>
+  </div>
+
+  <div class="tab-panel" id="panel-salesperson">
+    <?!= include('SalesPerson') ?>
   </div>
 
   <script>
@@ -125,12 +132,19 @@
       if (tabName === 'retail' && typeof retailLoad === 'function') {
         retailLoad();
       }
+      if (tabName === 'salesperson' && typeof salesPersonLoad === 'function') {
+        salesPersonLoad();
+      }
     }
 
     // Initialize on page load
     window.addEventListener('load', function () {
       document.getElementById('tab-retail').classList.add('active');
       retailLoad();
+
+      if (typeof salesPersonLoad === 'function') {
+        // Delay sales person load until needed
+      }
     });
   </script>
 

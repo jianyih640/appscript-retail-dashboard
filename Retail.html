@@ -234,6 +234,37 @@
     padding: 12px 16px;
     border-radius: 4px;
   }
+
+  .table-chart-row {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+  }
+
+  .table-section {
+    flex: 1;
+  }
+
+  .chart-section {
+    flex: 1;
+    background: white;
+    border-radius: 8px;
+    padding: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .chart-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 16px;
+  }
+
+  #trend-chart {
+    max-height: 300px;
+  }
 </style>
 
 <div class="retail-container">
@@ -287,25 +318,38 @@
     </div>
   </div>
 
-  <!-- Summary Table -->
-  <div class="summary-header">
-    <div class="summary-title">Sales by Category (L1)</div>
-    <div class="toggle-group">
-      <button class="toggle-btn active" id="units-btn" onclick="setMetric('units')">Units</button>
-      <button class="toggle-btn" id="revenue-btn" onclick="setMetric('revenue')">Revenue</button>
+  <!-- Summary Table & Chart -->
+  <div class="table-chart-row">
+    <div class="table-section">
+      <div class="summary-header">
+        <div class="summary-title">Sales by Category (L1)</div>
+        <div class="toggle-group">
+          <button class="toggle-btn active" id="units-btn" onclick="setMetric('units')">Units</button>
+          <button class="toggle-btn" id="revenue-btn" onclick="setMetric('revenue')">Revenue</button>
+        </div>
+      </div>
+
+      <div id="retail-content">
+        <div class="loading">Loading data...</div>
+      </div>
+    </div>
+
+    <div class="chart-section">
+      <div class="chart-title">Daily Trend</div>
+      <canvas id="trend-chart"></canvas>
     </div>
   </div>
-
-  <div id="retail-content">
-    <div class="loading">Loading data...</div>
-  </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
   let retailFilterOptions = null;
   let retailSummaryCache = null;
   let retailTotalsCache = null;
+  let retailTrendCache = null;
   let currentMetric = 'units';
+  let trendChart = null;
 
   function loadFilterOptions() {
     google.script.run
@@ -367,21 +411,28 @@
   function onFilterChange() {
     retailSummaryCache = null;
     retailTotalsCache = null;
+    retailTrendCache = null;
     loadTotals();
     loadSummary();
+    loadTrend();
   }
 
   function loadTotals() {
-    const location = document.getElementById('location-filter').value;
-    const fromDate = document.getElementById('from-date').value;
-    const toDate = document.getElementById('to-date').value;
+    const location = document.getElementById('location-filter').value || '';
+    const fromDate = document.getElementById('from-date').value || '';
+    const toDate = document.getElementById('to-date').value || '';
+
+    console.log('loadTotals called with:', {location, fromDate, toDate});
 
     google.script.run
       .withSuccessHandler(function (data) {
+        console.log('Received from backend:', data);
         retailTotalsCache = data;
+        console.log('Cache updated:', retailTotalsCache);
         renderCards();
       })
       .withFailureHandler(function (err) {
+        console.error('Error in getRetailTotals:', err);
         document.getElementById('units-card').textContent = '—';
         document.getElementById('revenue-card').textContent = '—';
       })
@@ -389,13 +440,23 @@
   }
 
   function renderCards() {
-    if (!retailTotalsCache) return;
+    if (!retailTotalsCache) {
+      console.log('No cache yet');
+      return;
+    }
+
+    console.log('renderCards - totals:', retailTotalsCache);
 
     const unitsEl = document.getElementById('units-card');
     const revenueEl = document.getElementById('revenue-card');
 
-    unitsEl.textContent = retailTotalsCache.units.toLocaleString();
-    revenueEl.textContent = '$' + Math.round(retailTotalsCache.revenue).toLocaleString();
+    const unitsValue = Number(retailTotalsCache.units) || 0;
+    const revenueValue = Number(retailTotalsCache.revenue) || 0;
+
+    console.log('Units:', unitsValue, 'Revenue:', revenueValue);
+
+    unitsEl.textContent = unitsValue.toLocaleString();
+    revenueEl.textContent = '$' + Math.round(revenueValue).toLocaleString();
 
     document.getElementById('units-sub').textContent = 'units';
     document.getElementById('revenue-sub').textContent = 'total';
@@ -425,6 +486,7 @@
     document.getElementById('units-btn').classList.toggle('active', metric === 'units');
     document.getElementById('revenue-btn').classList.toggle('active', metric === 'revenue');
     renderSummary();
+    renderTrendChart();
   }
 
   function renderSummary() {
@@ -476,10 +538,101 @@
     return div.innerHTML;
   }
 
+  function loadTrend() {
+    const location = document.getElementById('location-filter').value;
+    const fromDate = document.getElementById('from-date').value;
+    const toDate = document.getElementById('to-date').value;
+
+    google.script.run
+      .withSuccessHandler(function (data) {
+        retailTrendCache = data;
+        renderTrendChart();
+      })
+      .withFailureHandler(function (err) {
+        console.log('Error loading trend: ' + err.message);
+      })
+      .getRetailTrend(location, fromDate, toDate);
+  }
+
+  function renderTrendChart() {
+    if (!retailTrendCache) return;
+
+    const data = retailTrendCache;
+    const values = currentMetric === 'units' ? data.quantities : data.revenues;
+    const label = currentMetric === 'units' ? 'Units' : 'Revenue ($)';
+
+    const ctx = document.getElementById('trend-chart').getContext('2d');
+
+    if (trendChart) {
+      trendChart.data.labels = data.dates;
+      trendChart.data.datasets[0].data = values;
+      trendChart.data.datasets[0].label = label;
+      trendChart.update();
+    } else {
+      trendChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: data.dates,
+          datasets: [
+            {
+              label: label,
+              data: values,
+              borderColor: currentMetric === 'units' ? '#0066cc' : '#00aa44',
+              backgroundColor: currentMetric === 'units' ? 'rgba(0, 102, 204, 0.05)' : 'rgba(0, 170, 68, 0.05)',
+              borderWidth: 2,
+              fill: true,
+              tension: 0.3,
+              pointRadius: 3,
+              pointBackgroundColor: currentMetric === 'units' ? '#0066cc' : '#00aa44',
+              pointBorderColor: 'white',
+              pointBorderWidth: 1,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: {
+              display: false,
+            },
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: {
+                drawBorder: false,
+                color: '#f0f0f0',
+              },
+              ticks: {
+                callback: function (value) {
+                  if (currentMetric === 'units') {
+                    return value.toLocaleString();
+                  } else {
+                    return '$' + (value / 1000).toFixed(0) + 'k';
+                  }
+                },
+              },
+            },
+            x: {
+              grid: {
+                drawBorder: false,
+                display: false,
+              },
+            },
+          },
+        },
+      });
+    }
+  }
+
   function retailLoad() {
     if (window.__retailLoaded) return;
     window.__retailLoaded = true;
     loadFilterOptions();
-    setDateRange('30d');
+    setTimeout(() => {
+      setDateRange('all');
+      loadTrend();
+    }, 100);
   }
 </script>
