@@ -1,0 +1,135 @@
+<style>
+  .retail-container {
+    padding: 24px;
+  }
+
+  .retail-header {
+    margin-bottom: 24px;
+  }
+
+  .retail-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: #1a1a1a;
+  }
+
+  .retail-subtitle {
+    font-size: 13px;
+    color: #666;
+  }
+
+  .retail-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .retail-table thead tr {
+    background: #f5f5f5;
+    border-bottom: 1px solid #e8e8e8;
+  }
+
+  .retail-table th {
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .retail-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 13px;
+    color: #1a1a1a;
+  }
+
+  .retail-table tbody tr:hover {
+    background: #fafafa;
+  }
+
+  .loading {
+    text-align: center;
+    padding: 40px;
+    color: #999;
+  }
+
+  .error {
+    background: #fee;
+    color: #c33;
+    padding: 12px 16px;
+    border-radius: 4px;
+    margin: 24px;
+  }
+</style>
+
+<div class="retail-container">
+  <div class="retail-header">
+    <div class="retail-title">Extract 1</div>
+    <div class="retail-subtitle">Data from your extract sheet</div>
+  </div>
+
+  <div id="retail-content">
+    <div class="loading">Loading data...</div>
+  </div>
+</div>
+
+<script>
+  function loadRetailData() {
+    google.script.run
+      .withSuccessHandler(function (data) {
+        renderRetailTable(data);
+      })
+      .withFailureHandler(function (err) {
+        document.getElementById('retail-content').innerHTML =
+          '<div class="error">Error loading data: ' + escapeHtml(err.message) + '</div>';
+      })
+      .getRetailData();
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function renderRetailTable(rows) {
+    if (!rows || rows.length === 0) {
+      document.getElementById('retail-content').innerHTML =
+        '<div class="loading">No data found</div>';
+      return;
+    }
+
+    const headers = Object.keys(rows[0]);
+    let html = '<table class="retail-table"><thead><tr>';
+
+    headers.forEach(header => {
+      html += '<th>' + escapeHtml(header) + '</th>';
+    });
+    html += '</tr></thead><tbody>';
+
+    rows.forEach(row => {
+      html += '<tr>';
+      headers.forEach(header => {
+        const value = row[header] || '';
+        html += '<td>' + escapeHtml(String(value)) + '</td>';
+      });
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    document.getElementById('retail-content').innerHTML = html;
+  }
+
+  function retailLoad() {
+    if (window.__retailLoaded) return;
+    window.__retailLoaded = true;
+    loadRetailData();
+  }
+</script>
