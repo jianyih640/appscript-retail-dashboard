@@ -133,6 +133,59 @@
     margin-bottom: 32px;
   }
 
+  .full-width {
+    grid-column: 1 / -1;
+  }
+
+  .category-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .category-table thead tr {
+    background: #f5f5f5;
+    border-bottom: 1px solid #e8e8e8;
+  }
+
+  .category-table th {
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .category-table td {
+    padding: 10px 16px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+
+  .category-table th.metric, .category-table td.metric {
+    text-align: right;
+  }
+
+  .category-table tbody tr:hover {
+    background: #fafafa;
+  }
+
+  .l1-badge {
+    display: inline-block;
+    background: #e8f0ff;
+    color: #0066cc;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  .l2-text {
+    color: #666;
+    font-size: 12px;
+  }
+
   .chart-card {
     background: white;
     border-radius: 8px;
@@ -303,6 +356,13 @@
         <div class="loading">Loading data...</div>
       </div>
     </div>
+
+    <div class="table-card full-width">
+      <div class="card-title">Product Category Performance</div>
+      <div id="category-content">
+        <div class="loading">Loading data...</div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -380,6 +440,7 @@
     performanceCache = null;
     loadMetrics();
     loadPerformance();
+    loadCategories();
   }
 
   function loadMetrics() {
@@ -497,6 +558,43 @@
     const div = document.createElement('div');
     div.textContent = str;
     return div.innerHTML;
+  }
+
+  function loadCategories() {
+    const location = document.getElementById('location-filter').value || '';
+    const salesperson = document.getElementById('salesperson-filter').value || '';
+    const fromDate = document.getElementById('from-date').value || '';
+    const toDate = document.getElementById('to-date').value || '';
+
+    google.script.run
+      .withSuccessHandler(function (data) {
+        renderCategories(data);
+      })
+      .getCategoryAnalysis(location, salesperson, fromDate, toDate);
+  }
+
+  function renderCategories(data) {
+    if (!data || data.length === 0) {
+      document.getElementById('category-content').innerHTML = '<div class="loading">No data</div>';
+      return;
+    }
+
+    let html = '<table class="category-table"><thead><tr>';
+    html += '<th>L1 Category</th><th>L2 Category</th><th class="metric">Sales</th><th class="metric">Units</th><th class="metric">Deals</th>';
+    html += '</tr></thead><tbody>';
+
+    data.slice(0, 20).forEach(c => {
+      html += '<tr>';
+      html += '<td><div class="l1-badge">' + escapeHtml(c.l1) + '</div></td>';
+      html += '<td><div class="l2-text">' + escapeHtml(c.l2) + '</div></td>';
+      html += '<td class="metric">$' + Math.round(c.sales).toLocaleString() + '</td>';
+      html += '<td class="metric">' + c.units.toLocaleString() + '</td>';
+      html += '<td class="metric">' + c.transactions + '</td>';
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    document.getElementById('category-content').innerHTML = html;
   }
 
   function salesPersonLoad() {

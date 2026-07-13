@@ -133,3 +133,47 @@ function getSalesPersonPerformance(location = '', salesperson = '', fromDate = '
     }))
     .sort((a, b) => b.sales - a.sales);
 }
+
+function getCategoryAnalysis(location = '', salesperson = '', fromDate = '', toDate = '') {
+  const rows = getSalesPersonRawData();
+
+  const filtered = rows.filter(r => {
+    if (location && r.retail_location !== location) return false;
+    if (salesperson && r.retail_staff_name !== salesperson) return false;
+
+    if (fromDate || toDate) {
+      const month = r.effective_month;
+      const [year, monthStr] = String(month).split('-');
+      const rowDate = new Date(parseInt(year), parseInt(monthStr) - 1, 1);
+
+      if (fromDate) {
+        const from = new Date(fromDate);
+        if (rowDate < from) return false;
+      }
+      if (toDate) {
+        const to = new Date(toDate);
+        to.setHours(23, 59, 59, 999);
+        if (rowDate > to) return false;
+      }
+    }
+    return true;
+  });
+
+  const categories = {};
+  filtered.forEach(row => {
+    const l1 = row.L1_product_category || 'Unknown';
+    const l2 = row.L2_product_category || 'Unknown';
+    const key = l1 + '|' + l2;
+
+    if (!categories[key]) {
+      categories[key] = { l1, l2, sales: 0, units: 0, transactions: 0 };
+    }
+    categories[key].sales += Number(row.fulfilled_nmv || 0);
+    categories[key].units += Number(row.fulfilled_quantity || 0);
+    categories[key].transactions += 1;
+  });
+
+  return Object.keys(categories)
+    .map(key => categories[key])
+    .sort((a, b) => b.sales - a.sales);
+}
