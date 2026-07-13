@@ -1,22 +1,41 @@
 <style>
   .salesperson-container {
     padding: 24px;
-    max-width: 1400px;
+    max-width: 1600px;
   }
 
   .page-title {
     font-size: 24px;
     font-weight: 700;
     color: #1a1a1a;
+    margin-bottom: 24px;
+  }
+
+  .top-section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
     margin-bottom: 32px;
+  }
+
+  .filter-section {
+    background: white;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .filter-section-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 16px;
   }
 
   .filter-row {
     display: flex;
-    gap: 16px;
-    align-items: flex-end;
-    margin-bottom: 32px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 12px;
   }
 
   .filter-group {
@@ -282,37 +301,51 @@
 <div class="salesperson-container">
   <div class="page-title">Sales Person Performance</div>
 
-  <!-- Filters -->
-  <div class="filter-row">
-    <div class="filter-group">
-      <label class="filter-label">Retail Location</label>
-      <select id="location-filter" onchange="onFilterChange()">
-        <option value="">All Locations</option>
-      </select>
+  <!-- Top Section: Filters + Category Table -->
+  <div class="top-section">
+    <!-- Filters -->
+    <div class="filter-section">
+      <div class="filter-section-title">Filters</div>
+      <div class="filter-row">
+        <div class="filter-group">
+          <label class="filter-label">Retail Location</label>
+          <select id="location-filter" onchange="onFilterChange()">
+            <option value="">All Locations</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label">Sales Person</label>
+          <select id="salesperson-filter" onchange="onFilterChange()">
+            <option value="">All Sales People</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label">From Date</label>
+          <input type="date" id="from-date" onchange="onFilterChange()">
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label">To Date</label>
+          <input type="date" id="to-date" onchange="onFilterChange()">
+        </div>
+
+        <div class="quick-filters" style="margin-top: 8px;">
+          <button class="quick-btn" onclick="setDateRange('7d')">7D</button>
+          <button class="quick-btn" onclick="setDateRange('30d')">30D</button>
+          <button class="quick-btn" onclick="setDateRange('90d')">90D</button>
+          <button class="quick-btn" onclick="setDateRange('all')">All</button>
+        </div>
+      </div>
     </div>
 
-    <div class="filter-group">
-      <label class="filter-label">Sales Person</label>
-      <select id="salesperson-filter" onchange="onFilterChange()">
-        <option value="">All Sales People</option>
-      </select>
-    </div>
-
-    <div class="filter-group">
-      <label class="filter-label">From Date</label>
-      <input type="date" id="from-date" onchange="onFilterChange()">
-    </div>
-
-    <div class="filter-group">
-      <label class="filter-label">To Date</label>
-      <input type="date" id="to-date" onchange="onFilterChange()">
-    </div>
-
-    <div class="quick-filters">
-      <button class="quick-btn" onclick="setDateRange('7d')">7D</button>
-      <button class="quick-btn" onclick="setDateRange('30d')">30D</button>
-      <button class="quick-btn" onclick="setDateRange('90d')">90D</button>
-      <button class="quick-btn" onclick="setDateRange('all')">All</button>
+    <!-- Category Performance on Right -->
+    <div class="table-card">
+      <div class="card-title">Product Categories (Top 10)</div>
+      <div id="category-content" style="max-height: 400px; overflow-y: auto;">
+        <div class="loading">Loading data...</div>
+      </div>
     </div>
   </div>
 
@@ -375,35 +408,54 @@
   let performanceChart = null;
 
   function loadFilterOptions() {
+    console.log('Loading filter options...');
     google.script.run
       .withSuccessHandler(function (opts) {
+        console.log('Filter options received:', opts);
         filterOptions = opts;
         populateFilters();
+      })
+      .withFailureHandler(function (err) {
+        console.error('Error loading filters:', err);
       })
       .getSalesPersonFilterOptions();
   }
 
   function populateFilters() {
+    console.log('Populating filters with:', filterOptions);
+
     const locSelect = document.getElementById('location-filter');
     locSelect.innerHTML = '<option value="">All Locations</option>';
-    filterOptions.locations.forEach(loc => {
-      const option = document.createElement('option');
-      option.value = loc;
-      option.textContent = loc;
-      locSelect.appendChild(option);
-    });
+    if (filterOptions.locations && filterOptions.locations.length > 0) {
+      filterOptions.locations.forEach(loc => {
+        const option = document.createElement('option');
+        option.value = loc;
+        option.textContent = loc;
+        locSelect.appendChild(option);
+      });
+    } else {
+      console.warn('No locations found in filter options');
+    }
 
     const personSelect = document.getElementById('salesperson-filter');
     personSelect.innerHTML = '<option value="">All Sales People</option>';
-    filterOptions.salespeople.forEach(person => {
-      const option = document.createElement('option');
-      option.value = person;
-      option.textContent = person;
-      personSelect.appendChild(option);
-    });
+    if (filterOptions.salespeople && filterOptions.salespeople.length > 0) {
+      filterOptions.salespeople.forEach(person => {
+        const option = document.createElement('option');
+        option.value = person;
+        option.textContent = person;
+        personSelect.appendChild(option);
+      });
+    } else {
+      console.warn('No salespeople found in filter options');
+    }
 
-    document.getElementById('from-date').max = filterOptions.maxDate;
-    document.getElementById('to-date').max = filterOptions.maxDate;
+    if (filterOptions.minDate && filterOptions.maxDate) {
+      document.getElementById('from-date').min = filterOptions.minDate;
+      document.getElementById('from-date').max = filterOptions.maxDate;
+      document.getElementById('to-date').min = filterOptions.minDate;
+      document.getElementById('to-date').max = filterOptions.maxDate;
+    }
   }
 
   function setDateRange(range) {
@@ -540,7 +592,7 @@
     html += '<th>#</th><th>Name</th><th class="metric">Sales</th><th class="metric">Units</th><th class="metric">Deals</th>';
     html += '</tr></thead><tbody>';
 
-    performanceCache.forEach((p, i) => {
+    performanceCache.slice(0, 10).forEach((p, i) => {
       html += '<tr>';
       html += '<td><div class="performance-rank">' + (i + 1) + '</div></td>';
       html += '<td>' + escapeHtml(p.name) + '</td>';
@@ -580,16 +632,14 @@
     }
 
     let html = '<table class="category-table"><thead><tr>';
-    html += '<th>L1 Category</th><th>L2 Category</th><th class="metric">Sales</th><th class="metric">Units</th><th class="metric">Deals</th>';
+    html += '<th>L1</th><th>L2</th><th class="metric">Sales</th>';
     html += '</tr></thead><tbody>';
 
-    data.slice(0, 20).forEach(c => {
+    data.slice(0, 10).forEach(c => {
       html += '<tr>';
-      html += '<td><div class="l1-badge">' + escapeHtml(c.l1) + '</div></td>';
-      html += '<td><div class="l2-text">' + escapeHtml(c.l2) + '</div></td>';
-      html += '<td class="metric">$' + Math.round(c.sales).toLocaleString() + '</td>';
-      html += '<td class="metric">' + c.units.toLocaleString() + '</td>';
-      html += '<td class="metric">' + c.transactions + '</td>';
+      html += '<td style="font-size: 11px; font-weight: 600;">' + escapeHtml(c.l1) + '</td>';
+      html += '<td style="font-size: 11px; color: #666;">' + escapeHtml(c.l2) + '</td>';
+      html += '<td class="metric" style="font-size: 11px;">$' + (Math.round(c.sales) / 1000).toFixed(0) + 'k</td>';
       html += '</tr>';
     });
 
