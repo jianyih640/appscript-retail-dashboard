@@ -1,7 +1,9 @@
 <style>
   .retail-container {
     padding: 24px;
-    max-width: 1200px;
+    width: calc(100vw - 48px);
+    max-width: none;
+    margin: 0;
   }
 
   .page-title {
@@ -12,12 +14,31 @@
   }
 
   /* Filters Section */
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: minmax(620px, 1fr) minmax(700px, 1.15fr);
+    gap: 24px;
+    align-items: start;
+    width: 100%;
+  }
+
+  .dashboard-left {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dashboard-right {
+    min-width: 0;
+    width: 100%;
+  }
+
   .filter-row {
     display: flex;
     gap: 20px;
     align-items: flex-end;
     margin-bottom: 32px;
     flex-wrap: wrap;
+    width: 100%;
   }
 
   .filter-group {
@@ -88,9 +109,11 @@
 
   /* Cards Section */
   .cards-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 20px;
     margin-bottom: 32px;
+    width: 100%;
   }
 
   .card {
@@ -235,18 +258,14 @@
     border-radius: 4px;
   }
 
-  .table-chart-row {
-    display: flex;
-    gap: 24px;
-    align-items: flex-start;
-  }
-
   .table-section {
-    flex: 1;
+    min-width: 0;
+    width: 100%;
   }
 
   .chart-section {
-    flex: 1;
+    min-width: 0;
+    width: 100%;
     background: white;
     border-radius: 8px;
     padding: 16px;
@@ -263,82 +282,99 @@
   }
 
   #trend-chart {
-    max-height: 300px;
+    width: 100% !important;
+    height: 380px !important;
+    max-height: 380px;
+  }
+
+  @media (max-width: 1250px) {
+    .dashboard-grid {
+      grid-template-columns: 1fr;
+    }
   }
 </style>
 
 <div class="retail-container">
-  <div class="page-title">PRISM+ Retail Dashboard</div>
+  <div class="dashboard-grid">
 
-  <!-- Filters -->
-  <div class="filter-row">
-    <div class="filter-group">
-      <label class="filter-label">Retail Location</label>
-      <select id="location-filter" onchange="onFilterChange()">
-        <option value="">All Locations</option>
-      </select>
-    </div>
+    <!-- LEFT: Filters, Cards, Category Table -->
+    <div class="dashboard-left">
 
-    <div class="date-filters">
-      <div class="filter-group">
-        <label class="filter-label">From Date</label>
-        <input type="date" id="from-date" onchange="onFilterChange()">
-      </div>
+      <!-- Filters -->
+      <div class="filter-row">
+        <div class="filter-group">
+          <label class="filter-label">Retail Location</label>
+          <select id="location-filter" onchange="onFilterChange()">
+            <option value="">All Locations</option>
+          </select>
+        </div>
 
-      <div class="filter-group">
-        <label class="filter-label">To Date</label>
-        <input type="date" id="to-date" onchange="onFilterChange()">
-      </div>
-    </div>
+        <div class="date-filters">
+          <div class="filter-group">
+            <label class="filter-label">From Date</label>
+            <input type="date" id="from-date" onchange="onFilterChange()">
+          </div>
 
-    <div class="quick-filters">
-      <button class="quick-btn" onclick="setDateRange('mtd')">MTD</button>
-      <button class="quick-btn" onclick="setDateRange('7d')">7 Days</button>
-      <button class="quick-btn" onclick="setDateRange('30d')">30 Days</button>
-      <button class="quick-btn" onclick="setDateRange('all')">All</button>
-    </div>
-  </div>
+          <div class="filter-group">
+            <label class="filter-label">To Date</label>
+            <input type="date" id="to-date" onchange="onFilterChange()">
+          </div>
+        </div>
 
-  <!-- Cards -->
-  <div class="cards-row">
-    <div class="card">
-      <div class="card-label">Total Units</div>
-      <div class="card-value" id="units-card">
-        <div class="loading" style="padding: 0; height: 40px;">—</div>
-      </div>
-      <div class="card-sub" id="units-sub">&nbsp;</div>
-    </div>
-
-    <div class="card">
-      <div class="card-label">Total Revenue</div>
-      <div class="card-value revenue" id="revenue-card">
-        <div class="loading" style="padding: 0; height: 40px;">—</div>
-      </div>
-      <div class="card-sub" id="revenue-sub">&nbsp;</div>
-    </div>
-  </div>
-
-  <!-- Summary Table & Chart -->
-  <div class="table-chart-row">
-    <div class="table-section">
-      <div class="summary-header">
-        <div class="summary-title">Sales by Category (L1)</div>
-        <div class="toggle-group">
-          <button class="toggle-btn active" id="units-btn" onclick="setMetric('units')">Units</button>
-          <button class="toggle-btn" id="revenue-btn" onclick="setMetric('revenue')">Revenue</button>
+        <div class="quick-filters">
+          <button class="quick-btn" onclick="setDateRange('mtd')">MTD</button>
+          <button class="quick-btn" onclick="setDateRange('7d')">7 Days</button>
+          <button class="quick-btn" onclick="setDateRange('30d')">30 Days</button>
+          <button class="quick-btn" onclick="setDateRange('all')">All</button>
         </div>
       </div>
 
-      <div id="retail-content">
-        <div class="loading">Loading data...</div>
+      <!-- Cards -->
+      <div class="cards-row">
+        <div class="card">
+          <div class="card-label">Total Units</div>
+          <div class="card-value" id="units-card">
+            <div class="loading" style="padding: 0; height: 40px;">—</div>
+          </div>
+          <div class="card-sub" id="units-sub">&nbsp;</div>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Total Revenue</div>
+          <div class="card-value revenue" id="revenue-card">
+            <div class="loading" style="padding: 0; height: 40px;">—</div>
+          </div>
+          <div class="card-sub" id="revenue-sub">&nbsp;</div>
+        </div>
+      </div>
+
+      <!-- Category Table -->
+      <div class="table-section">
+        <div class="summary-header">
+          <div class="summary-title">Sales by Category (L1)</div>
+          <div class="toggle-group">
+            <button class="toggle-btn active" id="units-btn" onclick="setMetric('units')">Units</button>
+            <button class="toggle-btn" id="revenue-btn" onclick="setMetric('revenue')">Revenue</button>
+          </div>
+        </div>
+
+        <div id="retail-content">
+          <div class="loading">Loading data...</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: Daily Trend -->
+    <div class="dashboard-right">
+      <div class="chart-section">
+        <div class="chart-title">Daily Trend</div>
+        <canvas id="trend-chart"></canvas>
       </div>
     </div>
 
-    <div class="chart-section">
-      <div class="chart-title">Daily Trend</div>
-      <canvas id="trend-chart"></canvas>
-    </div>
   </div>
+
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -351,13 +387,34 @@
   let currentMetric = 'units';
   let trendChart = null;
 
+  // Prevent older async responses from overwriting newer filter selections.
+  let trendRequestId = 0;
+
   function loadFilterOptions() {
     google.script.run
       .withSuccessHandler(function (opts) {
         retailFilterOptions = opts;
         populateLocationFilter();
-        document.getElementById('from-date').max = opts.maxDate;
-        document.getElementById('to-date').max = opts.maxDate;
+
+        document.getElementById('from-date').min = opts.minDate || '';
+        document.getElementById('from-date').max = opts.maxDate || '';
+        document.getElementById('to-date').min = opts.minDate || '';
+        document.getElementById('to-date').max = opts.maxDate || '';
+
+        // IMPORTANT:
+        // Load "All" only AFTER the extract/filter options have finished loading.
+        // This prevents "All" from accidentally becoming "today only".
+        setDateRange('all');
+      })
+      .withFailureHandler(function (err) {
+        console.error('Error in getRetailFilterOptions:', err);
+
+        document.getElementById('units-card').textContent = '—';
+        document.getElementById('revenue-card').textContent = '—';
+        document.getElementById('retail-content').innerHTML =
+          '<div class="error">Error loading retail data: ' +
+          escapeHtml(err && err.message ? err.message : String(err)) +
+          '</div>';
       })
       .getRetailFilterOptions();
   }
@@ -385,12 +442,10 @@
     } else if (range === '30d') {
       from.setDate(from.getDate() - 30);
     } else if (range === 'all') {
-      if (retailFilterOptions) {
-        document.getElementById('from-date').value = '';
-        document.getElementById('to-date').value = '';
-        onFilterChange();
-        return;
-      }
+      document.getElementById('from-date').value = '';
+      document.getElementById('to-date').value = '';
+      onFilterChange();
+      return;
     }
 
     const fromStr = formatDateForInput(from);
@@ -476,7 +531,7 @@
       })
       .withFailureHandler(function (err) {
         document.getElementById('retail-content').innerHTML =
-          '<div class="error">Error: ' + escapeHtml(err.message) + '</div>';
+          '<div class="error">Error: ' + escapeHtml(err && err.message ? err.message : String(err)) + '</div>';
       })
       .getRetailSummary(location, fromDate, toDate);
   }
@@ -507,7 +562,8 @@
 
     let total = 0;
     data.forEach(row => {
-      const value = currentMetric === 'units' ? row.units : row.revenue;
+      const rawValue = currentMetric === 'units' ? row.units : row.revenue;
+      const value = Number(rawValue) || 0;
       total += value;
       html += '<tr>';
       html += '<td>' + escapeHtml(row.l1) + '</td>';
@@ -543,12 +599,29 @@
     const fromDate = document.getElementById('from-date').value;
     const toDate = document.getElementById('to-date').value;
 
+    // Capture the request number for THIS exact filter selection.
+    const requestId = ++trendRequestId;
+
     google.script.run
       .withSuccessHandler(function (data) {
+        // Ignore this response if a newer filter request was made after it.
+        if (requestId !== trendRequestId) {
+          console.log('Ignoring stale trend response:', {
+            requestId,
+            latestRequestId: trendRequestId,
+            location,
+            fromDate,
+            toDate
+          });
+          return;
+        }
+
         retailTrendCache = data;
         renderTrendChart();
       })
       .withFailureHandler(function (err) {
+        // Ignore errors from stale requests too.
+        if (requestId !== trendRequestId) return;
         console.log('Error loading trend: ' + err.message);
       })
       .getRetailTrend(location, fromDate, toDate);
@@ -591,7 +664,7 @@
         },
         options: {
           responsive: true,
-          maintainAspectRatio: true,
+          maintainAspectRatio: false,
           plugins: {
             legend: {
               display: false,
@@ -629,10 +702,9 @@
   function retailLoad() {
     if (window.__retailLoaded) return;
     window.__retailLoaded = true;
+
+    // loadFilterOptions() will call setDateRange('all') after the backend
+    // finishes, which then loads totals, summary, and trend together.
     loadFilterOptions();
-    setTimeout(() => {
-      setDateRange('all');
-      loadTrend();
-    }, 100);
   }
 </script>

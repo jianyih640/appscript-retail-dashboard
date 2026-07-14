@@ -1,0 +1,898 @@
+<style>
+  .salesperson-container {
+    padding: 24px;
+    width: calc(100vw - 48px);
+    max-width: none;
+    margin: 0;
+  }
+
+  .page-title {
+    font-size: 24px;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin-bottom: 32px;
+  }
+
+  .filter-row {
+    display: flex;
+    gap: 16px;
+    align-items: flex-end;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+
+  .filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .filter-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  select, input[type="date"] {
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 13px;
+    font-family: inherit;
+    background: white;
+    color: #1a1a1a;
+    min-width: 180px;
+  }
+
+  select:focus, input[type="date"]:focus {
+    outline: none;
+    border-color: #0066cc;
+    box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.1);
+  }
+
+  .quick-filters {
+    display: flex;
+    gap: 8px;
+  }
+
+  .quick-btn {
+    padding: 8px 14px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: white;
+    color: #1a1a1a;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .quick-btn:hover {
+    border-color: #0066cc;
+    color: #0066cc;
+  }
+
+  .quick-btn.active {
+    background: white;
+    color: #0066cc;
+    border-color: #0066cc;
+    box-shadow: inset 0 3px 0 #0066cc;
+  }
+
+  .refresh-btn {
+    padding: 10px 16px;
+    border: 1px solid #0066cc;
+    border-radius: 4px;
+    background: #0066cc;
+    color: white;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    height: 38px;
+  }
+
+  .refresh-btn:hover {
+    background: #0055aa;
+    border-color: #0055aa;
+  }
+
+  .refresh-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    margin-bottom: 32px;
+    width: 100%;
+  }
+
+  .kpi-card {
+    background: white;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .kpi-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 8px;
+  }
+
+  .kpi-value {
+    font-size: 32px;
+    font-weight: 700;
+    color: #0066cc;
+    margin-bottom: 4px;
+  }
+
+  .kpi-value.revenue {
+    color: #00aa44;
+  }
+
+  .kpi-value.units {
+    color: #ff6b35;
+  }
+
+  .kpi-value.transactions {
+    color: #7b2cbf;
+  }
+
+  .kpi-sub {
+    font-size: 12px;
+    color: #999;
+  }
+
+  .dashboard-layout {
+    display: grid;
+    grid-template-columns: minmax(620px, 1fr) minmax(700px, 1.15fr);
+    gap: 24px;
+    align-items: start;
+    width: 100%;
+  }
+
+  .dashboard-left {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dashboard-right {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .left-content-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 24px;
+    margin-bottom: 32px;
+    width: 100%;
+  }
+
+  .category-scroll {
+    max-height: calc(100vh - 120px);
+    overflow: auto;
+    width: 100%;
+  }
+
+  .category-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    table-layout: auto;
+  }
+
+  .category-table thead tr {
+    background: #f5f5f5;
+    border-bottom: 1px solid #e8e8e8;
+  }
+
+  .category-table th {
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .category-table td {
+    padding: 10px 16px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+
+  .category-table th.metric, .category-table td.metric {
+    text-align: right;
+  }
+
+  .category-table tbody tr:hover {
+    background: #fafafa;
+  }
+
+  .l1-badge {
+    display: inline-block;
+    background: #e8f0ff;
+    color: #0066cc;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  .l2-text {
+    color: #666;
+    font-size: 12px;
+  }
+
+  .chart-card {
+    background: white;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    width: 100%;
+  }
+
+  .card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 16px;
+  }
+
+  #sp-performance-chart {
+    max-height: 350px;
+  }
+
+  .table-card {
+    background: white;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    width: 100%;
+  }
+
+  .performance-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .performance-table thead tr {
+    background: #f5f5f5;
+    border-bottom: 1px solid #e8e8e8;
+  }
+
+  .performance-table th {
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .performance-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 13px;
+    color: #1a1a1a;
+  }
+
+  .performance-table th.metric, .performance-table td.metric {
+    text-align: right;
+  }
+
+  .performance-table tbody tr:hover {
+    background: #fafafa;
+  }
+
+  .performance-rank {
+    display: inline-block;
+    background: #0066cc;
+    color: white;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 28px;
+    font-weight: 700;
+    font-size: 12px;
+  }
+
+  .loading {
+    text-align: center;
+    padding: 40px;
+    color: #999;
+  }
+
+  .error {
+    background: #fee;
+    color: #c33;
+    padding: 12px 16px;
+    border-radius: 4px;
+  }
+
+  .sp-loading-note {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0066cc;
+  }
+
+  .sp-loading-note.show {
+    display: flex;
+  }
+
+  .sp-loading-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #0066cc;
+    animation: spPulse 1s ease-in-out infinite;
+  }
+
+  @keyframes spPulse {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 1; }
+  }
+
+  @media (max-width: 1250px) {
+    .dashboard-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .category-scroll {
+      max-height: none;
+      overflow: visible;
+    }
+  }
+</style>
+
+<div class="salesperson-container">
+  <div class="page-title">Sales Person Performance</div>
+
+  <div class="dashboard-layout">
+    <div class="dashboard-left">
+      <!-- Filters -->
+      <div class="filter-row">
+        <div class="filter-group">
+          <label class="filter-label">Retail Location</label>
+          <select id="sp-location-filter" onchange="salesPersonOnLocationChange()">
+            <option value="">All Locations</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label">Sales Person</label>
+          <select id="sp-salesperson-filter" onchange="salesPersonOnFilterChange()">
+            <option value="">All Sales People</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label">L1 Product Category</label>
+          <select id="sp-l1-filter" onchange="salesPersonOnFilterChange()">
+            <option value="">All L1 Categories</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label">From Date</label>
+          <input type="date" id="sp-from-date" onchange="salesPersonSetActiveDateRange(''); salesPersonOnFilterChange()">
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label">To Date</label>
+          <input type="date" id="sp-to-date" onchange="salesPersonSetActiveDateRange(''); salesPersonOnFilterChange()">
+        </div>
+
+        <div class="quick-filters">
+          <button class="quick-btn" data-range="7d" onclick="salesPersonSetDateRange('7d')">7D</button>
+          <button class="quick-btn" data-range="30d" onclick="salesPersonSetDateRange('30d')">30D</button>
+          <button class="quick-btn" data-range="90d" onclick="salesPersonSetDateRange('90d')">90D</button>
+          <button class="quick-btn" data-range="all" onclick="salesPersonSetDateRange('all')">All</button>
+        </div>
+
+        <button class="refresh-btn" id="sp-refresh-btn" onclick="salesPersonRefreshData()">Refresh</button>
+      </div>
+
+      <div class="sp-loading-note" id="sp-loading-note">
+        <span class="sp-loading-dot"></span>
+        <span>Loading data...</span>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Sales</div>
+          <div class="kpi-value revenue" id="sp-total-sales">—</div>
+          <div class="kpi-sub" id="sp-total-sales-sub">&nbsp;</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">Total Units</div>
+          <div class="kpi-value units" id="sp-total-units">—</div>
+          <div class="kpi-sub" id="sp-total-units-sub">&nbsp;</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">Transactions</div>
+          <div class="kpi-value transactions" id="sp-transactions">—</div>
+          <div class="kpi-sub" id="sp-transactions-sub">&nbsp;</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">Avg Transaction</div>
+          <div class="kpi-value revenue" id="sp-avg-transaction">—</div>
+          <div class="kpi-sub" id="sp-avg-transaction-sub">&nbsp;</div>
+        </div>
+      </div>
+
+      <!-- Left-side content aligned to KPI cards -->
+      <div class="left-content-row">
+        <div class="chart-card">
+          <div class="card-title">Top Performers (by Sales)</div>
+          <canvas id="sp-performance-chart"></canvas>
+        </div>
+
+        <div class="table-card">
+          <div class="card-title">Leaderboard · Top 10</div>
+          <div id="sp-leaderboard-content">
+            <div class="loading">Loading data...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dedicated right-side panel -->
+    <div class="dashboard-right">
+      <div class="table-card">
+        <div class="card-title">Product Category Performance</div>
+        <div id="sp-category-content" class="category-scroll">
+          <div class="loading">Loading data...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+  let salesPersonFilterOptions = null;
+  let salesPersonMetricsCache = null;
+  let salesPersonPerformanceCache = null;
+  let salesPersonPerformanceChart = null;
+
+  let salesPersonPendingRequests = 0;
+
+  function salesPersonShowLoading() {
+    salesPersonPendingRequests += 1;
+    const note = document.getElementById('sp-loading-note');
+    if (note) note.classList.add('show');
+  }
+
+  function salesPersonFinishLoading() {
+    salesPersonPendingRequests = Math.max(0, salesPersonPendingRequests - 1);
+
+    if (salesPersonPendingRequests === 0) {
+      const note = document.getElementById('sp-loading-note');
+      if (note) note.classList.remove('show');
+
+      const button = document.getElementById('sp-refresh-btn');
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Refresh';
+      }
+    }
+  }
+
+  function salesPersonStartFullLoad() {
+    salesPersonPendingRequests = 0;
+    const note = document.getElementById('sp-loading-note');
+    if (note) note.classList.add('show');
+  }
+
+  function salesPersonLoadFilterOptions() {
+    const note = document.getElementById('sp-loading-note');
+    if (note) note.classList.add('show');
+
+    google.script.run
+      .withSuccessHandler(function (opts) {
+        salesPersonFilterOptions = opts || {
+          locations: [],
+          salespeople: [],
+          l1Categories: [],
+          minDate: '',
+          maxDate: ''
+        };
+
+        console.log('Sales Person filter options:', salesPersonFilterOptions);
+        salesPersonPopulateFilters();
+
+        if (salesPersonFilterOptions.maxDate) {
+          salesPersonSetDateRange('30d');
+        } else {
+          salesPersonOnFilterChange();
+        }
+      })
+      .withFailureHandler(function (err) {
+        console.error('Failed to load Sales Person filter options:', err);
+        document.getElementById('sp-leaderboard-content').innerHTML =
+          '<div class="error">Unable to load filter options: ' + salesPersonEscapeHtml(err.message || String(err)) + '</div>';
+      })
+      .getSalesPersonFilterOptions();
+  }
+
+  function salesPersonPopulateFilters() {
+    const locSelect = document.getElementById('sp-location-filter');
+    locSelect.innerHTML = '<option value="">All Locations</option>';
+    (salesPersonFilterOptions.locations || []).forEach(loc => {
+      const option = document.createElement('option');
+      option.value = loc;
+      option.textContent = loc;
+      locSelect.appendChild(option);
+    });
+
+    const personSelect = document.getElementById('sp-salesperson-filter');
+    personSelect.innerHTML = '<option value="">All Sales People</option>';
+    (salesPersonFilterOptions.salespeople || []).forEach(person => {
+      const option = document.createElement('option');
+      option.value = person;
+      option.textContent = person;
+      personSelect.appendChild(option);
+    });
+
+    const l1Select = document.getElementById('sp-l1-filter');
+    l1Select.innerHTML = '<option value="">All L1 Categories</option>';
+    (salesPersonFilterOptions.l1Categories || []).forEach(l1 => {
+      const option = document.createElement('option');
+      option.value = l1;
+      option.textContent = l1;
+      l1Select.appendChild(option);
+    });
+
+    const fromInput = document.getElementById('sp-from-date');
+    const toInput = document.getElementById('sp-to-date');
+
+    fromInput.min = salesPersonFilterOptions.minDate || '';
+    fromInput.max = salesPersonFilterOptions.maxDate || '';
+    toInput.min = salesPersonFilterOptions.minDate || '';
+    toInput.max = salesPersonFilterOptions.maxDate || '';
+  }
+
+  function salesPersonPopulateSalesPeople(salespeople, selectedValue = '') {
+    const personSelect = document.getElementById('sp-salesperson-filter');
+    const uniqueSalespeople = [...new Set((salespeople || []).filter(Boolean))]
+      .sort((a, b) => String(a).localeCompare(String(b)));
+
+    personSelect.innerHTML = '<option value="">All Sales People</option>';
+
+    uniqueSalespeople.forEach(person => {
+      const option = document.createElement('option');
+      option.value = person;
+      option.textContent = person;
+      personSelect.appendChild(option);
+    });
+
+    if (selectedValue && uniqueSalespeople.includes(selectedValue)) {
+      personSelect.value = selectedValue;
+    } else {
+      personSelect.value = '';
+    }
+  }
+
+  function salesPersonOnLocationChange() {
+    const location = document.getElementById('sp-location-filter').value || '';
+    const personSelect = document.getElementById('sp-salesperson-filter');
+
+    // Clear the current Sales Person selection first so an old person from
+    // another location does not incorrectly filter the dashboard to zero.
+    personSelect.value = '';
+
+    // If All Locations is selected, restore the full Sales Person list.
+    if (!location) {
+      salesPersonPopulateSalesPeople(
+        salesPersonFilterOptions ? salesPersonFilterOptions.salespeople : []
+      );
+      salesPersonOnFilterChange();
+      return;
+    }
+
+    personSelect.disabled = true;
+    personSelect.innerHTML = '<option value="">Loading Sales People...</option>';
+
+    const minDate = salesPersonFilterOptions ? (salesPersonFilterOptions.minDate || '') : '';
+    const maxDate = salesPersonFilterOptions ? (salesPersonFilterOptions.maxDate || '') : '';
+
+    google.script.run
+      .withSuccessHandler(function (data) {
+        const applicableSalespeople = (data || []).map(item => item.name);
+        salesPersonPopulateSalesPeople(applicableSalespeople);
+        personSelect.disabled = false;
+        salesPersonOnFilterChange();
+      })
+      .withFailureHandler(function (err) {
+        console.error('Failed to load Sales People for location:', err);
+
+        // Fall back to the full list if the location-specific lookup fails.
+        salesPersonPopulateSalesPeople(
+          salesPersonFilterOptions ? salesPersonFilterOptions.salespeople : []
+        );
+        personSelect.disabled = false;
+        salesPersonOnFilterChange();
+      })
+      .getSalesPersonPerformance(location, '', '', minDate, maxDate);
+  }
+
+  function salesPersonSetActiveDateRange(range) {
+    document.querySelectorAll('.quick-btn[data-range]').forEach(button => {
+      button.classList.toggle('active', button.dataset.range === range);
+    });
+  }
+
+  function salesPersonSetDateRange(range) {
+    salesPersonSetActiveDateRange(range);
+
+    const maxDate = salesPersonFilterOptions && salesPersonFilterOptions.maxDate
+      ? new Date(salesPersonFilterOptions.maxDate + 'T00:00:00')
+      : new Date();
+
+    const from = new Date(maxDate);
+
+    if (range === '7d') {
+      from.setDate(from.getDate() - 6);
+    } else if (range === '30d') {
+      from.setDate(from.getDate() - 29);
+    } else if (range === '90d') {
+      from.setDate(from.getDate() - 89);
+    } else if (range === 'all') {
+      document.getElementById('sp-from-date').value = salesPersonFilterOptions ? salesPersonFilterOptions.minDate : '';
+      document.getElementById('sp-to-date').value = salesPersonFilterOptions ? salesPersonFilterOptions.maxDate : '';
+      salesPersonOnFilterChange();
+      return;
+    }
+
+    document.getElementById('sp-from-date').value = salesPersonFormatDateForInput(from);
+    document.getElementById('sp-to-date').value = salesPersonFormatDateForInput(maxDate);
+    salesPersonOnFilterChange();
+  }
+
+  function salesPersonFormatDateForInput(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function salesPersonRefreshData() {
+    const button = document.getElementById('sp-refresh-btn');
+    button.disabled = true;
+    button.textContent = 'Refreshing...';
+
+    salesPersonMetricsCache = null;
+    salesPersonPerformanceCache = null;
+
+    salesPersonStartFullLoad();
+    salesPersonLoadMetrics();
+    salesPersonLoadPerformance();
+    salesPersonLoadCategories();
+  }
+
+  function salesPersonOnFilterChange() {
+    salesPersonMetricsCache = null;
+    salesPersonPerformanceCache = null;
+
+    salesPersonStartFullLoad();
+    salesPersonLoadMetrics();
+    salesPersonLoadPerformance();
+    salesPersonLoadCategories();
+  }
+
+  function salesPersonLoadMetrics() {
+    const location = document.getElementById('sp-location-filter').value || '';
+    const salesperson = document.getElementById('sp-salesperson-filter').value || '';
+    const l1Category = document.getElementById('sp-l1-filter').value || '';
+    const fromDate = document.getElementById('sp-from-date').value || '';
+    const toDate = document.getElementById('sp-to-date').value || '';
+
+    salesPersonShowLoading();
+
+    google.script.run
+      .withSuccessHandler(function (data) {
+        salesPersonMetricsCache = data;
+        salesPersonRenderKPIs();
+        salesPersonFinishLoading();
+      })
+      .withFailureHandler(function (err) {
+        console.error('Error loading Sales Person metrics:', err);
+        salesPersonFinishLoading();
+      })
+      .getSalesPersonMetrics(location, salesperson, l1Category, fromDate, toDate);
+  }
+
+  function salesPersonRenderKPIs() {
+    if (!salesPersonMetricsCache) return;
+
+    document.getElementById('sp-total-sales').textContent = '$' + Math.round(salesPersonMetricsCache.totalSales).toLocaleString();
+    document.getElementById('sp-total-units').textContent = salesPersonMetricsCache.totalUnits.toLocaleString();
+    document.getElementById('sp-transactions').textContent = salesPersonMetricsCache.transactions.toLocaleString();
+    document.getElementById('sp-avg-transaction').textContent = '$' + Math.round(salesPersonMetricsCache.avgTransaction).toLocaleString();
+
+    document.getElementById('sp-total-sales-sub').textContent = 'total revenue';
+    document.getElementById('sp-total-units-sub').textContent = 'items sold';
+    document.getElementById('sp-transactions-sub').textContent = 'transactions';
+    document.getElementById('sp-avg-transaction-sub').textContent = 'per transaction';
+  }
+
+  function salesPersonLoadPerformance() {
+    const location = document.getElementById('sp-location-filter').value || '';
+    const salesperson = document.getElementById('sp-salesperson-filter').value || '';
+    const l1Category = document.getElementById('sp-l1-filter').value || '';
+    const fromDate = document.getElementById('sp-from-date').value || '';
+    const toDate = document.getElementById('sp-to-date').value || '';
+
+    salesPersonShowLoading();
+
+    google.script.run
+      .withSuccessHandler(function (data) {
+        salesPersonPerformanceCache = data;
+        salesPersonRenderChart();
+        salesPersonRenderLeaderboard();
+        salesPersonFinishLoading();
+      })
+      .withFailureHandler(function (err) {
+        console.error('Error loading Sales Person performance:', err);
+        salesPersonFinishLoading();
+      })
+      .getSalesPersonPerformance(location, salesperson, l1Category, fromDate, toDate);
+  }
+
+  function salesPersonRenderChart() {
+    if (!salesPersonPerformanceCache || salesPersonPerformanceCache.length === 0) {
+      if (salesPersonPerformanceChart) {
+        salesPersonPerformanceChart.data.labels = [];
+        salesPersonPerformanceChart.data.datasets[0].data = [];
+        salesPersonPerformanceChart.update();
+      }
+      return;
+    }
+
+    const topPerformers = salesPersonPerformanceCache.slice(0, 8);
+    const names = topPerformers.map(p => p.name);
+    const sales = topPerformers.map(p => p.sales);
+
+    const ctx = document.getElementById('sp-performance-chart').getContext('2d');
+
+    if (salesPersonPerformanceChart) {
+      salesPersonPerformanceChart.data.labels = names;
+      salesPersonPerformanceChart.data.datasets[0].data = sales;
+      salesPersonPerformanceChart.update();
+    } else {
+      salesPersonPerformanceChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: names,
+          datasets: [{
+            label: 'Sales Revenue',
+            data: sales,
+            backgroundColor: '#00aa44',
+            borderRadius: 4,
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: { display: false },
+          },
+          scales: {
+            x: {
+              ticks: {
+                callback: value => '$' + (value / 1000).toFixed(0) + 'k',
+              }
+            }
+          }
+        }
+      });
+    }
+  }
+
+  function salesPersonRenderLeaderboard() {
+    if (!salesPersonPerformanceCache || salesPersonPerformanceCache.length === 0) {
+      document.getElementById('sp-leaderboard-content').innerHTML = '<div class="loading">No data</div>';
+      return;
+    }
+
+    let html = '<table class="performance-table"><thead><tr>';
+    html += '<th>#</th><th>Name</th><th class="metric">Sales</th><th class="metric">Units</th><th class="metric">Deals</th>';
+    html += '</tr></thead><tbody>';
+
+    salesPersonPerformanceCache.slice(0, 10).forEach((p, i) => {
+      html += '<tr>';
+      html += '<td><div class="performance-rank">' + (i + 1) + '</div></td>';
+      html += '<td>' + salesPersonEscapeHtml(p.name) + '</td>';
+      html += '<td class="metric">$' + Math.round(p.sales).toLocaleString() + '</td>';
+      html += '<td class="metric">' + p.units.toLocaleString() + '</td>';
+      html += '<td class="metric">' + p.transactions + '</td>';
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    document.getElementById('sp-leaderboard-content').innerHTML = html;
+  }
+
+  function salesPersonEscapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function salesPersonLoadCategories() {
+    const location = document.getElementById('sp-location-filter').value || '';
+    const salesperson = document.getElementById('sp-salesperson-filter').value || '';
+    const l1Category = document.getElementById('sp-l1-filter').value || '';
+    const fromDate = document.getElementById('sp-from-date').value || '';
+    const toDate = document.getElementById('sp-to-date').value || '';
+
+    salesPersonShowLoading();
+
+    google.script.run
+      .withSuccessHandler(function (data) {
+        salesPersonRenderCategories(data);
+        salesPersonFinishLoading();
+      })
+      .withFailureHandler(function (err) {
+        console.error('Error loading Sales Person categories:', err);
+        document.getElementById('sp-category-content').innerHTML =
+          '<div class="error">Error loading category data</div>';
+        salesPersonFinishLoading();
+      })
+      .getCategoryAnalysis(location, salesperson, l1Category, fromDate, toDate);
+  }
+
+  function salesPersonRenderCategories(data) {
+    if (!data || data.length === 0) {
+      document.getElementById('sp-category-content').innerHTML = '<div class="loading">No data</div>';
+      return;
+    }
+
+    let html = '<table class="category-table"><thead><tr>';
+    html += '<th>L1 Category</th><th>L2 Category</th><th class="metric">Sales</th><th class="metric">Units</th><th class="metric">Deals</th>';
+    html += '</tr></thead><tbody>';
+
+    data.slice(0, 20).forEach(c => {
+      html += '<tr>';
+      html += '<td><div class="l1-badge">' + salesPersonEscapeHtml(c.l1) + '</div></td>';
+      html += '<td><div class="l2-text">' + salesPersonEscapeHtml(c.l2) + '</div></td>';
+      html += '<td class="metric">$' + Math.round(c.sales).toLocaleString() + '</td>';
+      html += '<td class="metric">' + c.units.toLocaleString() + '</td>';
+      html += '<td class="metric">' + c.transactions + '</td>';
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    document.getElementById('sp-category-content').innerHTML = html;
+  }
+
+  function salesPersonLoad() {
+    if (window.__spLoaded) return;
+    window.__spLoaded = true;
+    salesPersonLoadFilterOptions();
+  }
+</script>
